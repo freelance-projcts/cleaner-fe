@@ -1,0 +1,119 @@
+/* antd sits between Tailwind's base and utilities (see root-provider.tsx). */
+@layer theme, base, antd, components, utilities;
+
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ tokens */
+
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), var(--font-geist), ui-sans-serif, sans-serif;
+
+  /* Public-site tokens. They resolve against the .landing scope below, which
+     switches between a light and a dark palette with the visitor's OS. */
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand-text: var(--brand-text);
+}
+
+@theme {
+  /* Sahaja red: fills (buttons, the S mark). White text on it is 4.8:1. */
+  --color-brand: #e3131b;
+  --color-brand-hover: #c80f16;
+  --color-ink: #0c0c0f;
+  --color-tile: #ededef;
+
+  --animate-marquee: marquee 48s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+}
+
+.landing {
+  --surface: #f7f7f8;
+  --raised: #ffffff;
+  --fg: #0c0c0f;
+  --muted: #52525b;
+  --line: rgb(12 12 15 / 0.1);
+  /* Red used for text on the surface: darker than the fill for contrast. */
+  --brand-text: #c8101a;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  .landing {
+    --surface: #0a0a0c;
+    --raised: #141417;
+    --fg: #f4f4f5;
+    --muted: #a1a1aa;
+    --line: rgb(255 255 255 / 0.1);
+    --brand-text: #ff5a60;
+    color-scheme: dark;
+  }
+}
+
+/* ------------------------------------------------------------------ base */
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: #e3131b;
+  color: #ffffff;
+}
+
+/* Faint blueprint grid behind the hero, faded out towards the edges. */
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 30% 40%, #000 30%, transparent 75%);
+}
+
+/* Glass header: solid fallback when the visitor asks for less transparency. */
+.glass {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

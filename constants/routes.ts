@@ -5,6 +5,7 @@ const ROUTES = {
   DASHBOARD: "/dashboard",
   EMPLOYEES: "/employees",
   BRANCHES: "/branches",
+  SALARIES: "/salaries",
   USERS: "/users",
   ROLES: "/roles",
   SYSTEM_CONFIGS: "/system-configs",

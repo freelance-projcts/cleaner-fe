@@ -14,6 +14,7 @@ import {
   SettingOutlined,
   TeamOutlined,
   UserOutlined,
+  WalletOutlined,
 } from "@ant-design/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { App, Drawer, Popover } from "antd";
@@ -42,6 +43,7 @@ const NAV: NavItem[] = [
   { label: "Overview", href: ROUTES.DASHBOARD, icon: AppstoreOutlined, exact: true },
   { label: "Employees", href: ROUTES.EMPLOYEES, icon: TeamOutlined },
   { label: "Branches", href: ROUTES.BRANCHES, icon: ApartmentOutlined },
+  { label: "Staff Salary", href: ROUTES.SALARIES, icon: WalletOutlined },
   { label: "Users", href: ROUTES.USERS, icon: UserOutlined },
   { label: "Roles & Permissions", href: ROUTES.ROLES, icon: SafetyCertificateOutlined },
   { label: "System Configs", href: ROUTES.SYSTEM_CONFIGS, icon: SettingOutlined },

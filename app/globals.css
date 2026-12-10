@@ -77,3 +77,85 @@ body {
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 70% 60% at 30% 40%, #000 30%, transparent 75%);
 }
+
+/* ------------------------------------------------------------------ print */
+
+/* Pay sheet: print only the slip inside the open modal, on a single A4 page.
+   Everything else is removed from layout (display: none), not just hidden,
+   so it can't push the slip onto extra blank pages. */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  /* Drop the app and every portal except the one holding the pay sheet. */
+  body > *:not(:has(.payslip-print)) {
+    display: none !important;
+  }
+
+  /* Drop the modal chrome, and flatten the modal so it flows like a normal block. */
+  .ant-modal-mask,
+  .ant-modal-header,
+  .ant-modal-footer,
+  .ant-modal-close {
+    display: none !important;
+  }
+  .ant-modal-root,
+  .ant-modal-wrap,
+  .ant-modal,
+  .ant-modal-container,
+  .ant-modal-content,
+  .ant-modal-body {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  .payslip-print {
+    zoom: 0.88;
+    border: none !important;
+    padding: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Tighter rows so the full breakdown fits on one page. */
+  .payslip-print .py-2\.5 {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+  }
+  .payslip-print .py-4 {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  .payslip-print .py-3 {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+  .payslip-print .mt-10 {
+    margin-top: 28px !important;
+  }
+  .payslip-print .mt-6 {
+    margin-top: 10px !important;
+  }
+}

@@ -43,9 +43,9 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           value={s.sundayPay}
         />
         <Line
-          label="Worked leave days"
-          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic × 1.5)`}
-          value={s.leavePay}
+          label="Worked mercantile holidays"
+          detail={`${record.mercantileDays} days × ${formatLKR(s.mercantileRate)} (basic)`}
+          value={s.mercantilePay}
         />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>Gross salary</span>
@@ -54,9 +54,7 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
         <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
           <span className="text-zinc-600">
             EPF deduction
-            <span className="block text-xs text-zinc-400">
-              8% of {formatLKR(s.normalPay)} (basic × worked days)
-            </span>
+            <span className="block text-xs text-zinc-400">8% of gross salary</span>
           </span>
           <span className="self-center tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
         </div>
@@ -64,6 +62,11 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           <span>Salary after EPF</span>
           <span className="tabular-nums">{formatLKR(s.afterEpf)}</span>
         </div>
+        <Line
+          label="Worked leave days"
+          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic × 1.5)`}
+          value={s.leavePay}
+        />
         <Line
           label="OT1"
           detail={`${record.ot1Hours} hours × ${formatLKR(s.ot1Rate)} (basic ÷ 8 × 1.5)`}

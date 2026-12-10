@@ -35,13 +35,14 @@ export const SalaryFormModal = ({
   const poyaDays = Form.useWatch("poyaDays", form) ?? 0;
   const sundayDays = Form.useWatch("sundayDays", form) ?? 0;
   const leaveDays = Form.useWatch("leaveDays", form) ?? 0;
+  const mercantileDays = Form.useWatch("mercantileDays", form) ?? 0;
   const incentive = Form.useWatch("incentive", form) ?? 0;
   const welfareDeduction = Form.useWatch("welfareDeduction", form) ?? 0;
   const advanceDeduction = Form.useWatch("advanceDeduction", form) ?? 0;
   const otherDeduction = Form.useWatch("otherDeduction", form) ?? 0;
   const ot1Hours = Form.useWatch("ot1Hours", form) ?? 0;
   const ot2Hours = Form.useWatch("ot2Hours", form) ?? 0;
-  const s = calculateSalary(dailyRate, { workedDays, poyaDays, sundayDays, leaveDays, incentive, welfareDeduction, advanceDeduction, otherDeduction, ot1Hours, ot2Hours });
+  const s = calculateSalary(dailyRate, { workedDays, poyaDays, sundayDays, leaveDays, mercantileDays, incentive, welfareDeduction, advanceDeduction, otherDeduction, ot1Hours, ot2Hours });
 
   useEffect(() => {
     if (!open) return;
@@ -52,6 +53,7 @@ export const SalaryFormModal = ({
             poyaDays: record.poyaDays,
             sundayDays: record.sundayDays,
             leaveDays: record.leaveDays,
+            mercantileDays: record.mercantileDays,
             incentive: record.incentive,
             welfareDeduction: record.welfareDeduction,
             advanceDeduction: record.advanceDeduction,
@@ -59,7 +61,7 @@ export const SalaryFormModal = ({
             ot1Hours: record.ot1Hours,
             ot2Hours: record.ot2Hours,
           }
-        : { poyaDays: 0, sundayDays: 0, leaveDays: 0, incentive: 0, welfareDeduction: 0, advanceDeduction: 0, otherDeduction: 0, ot1Hours: 0, ot2Hours: 0 });
+        : { poyaDays: 0, sundayDays: 0, leaveDays: 0, mercantileDays: 0, incentive: 0, welfareDeduction: 0, advanceDeduction: 0, otherDeduction: 0, ot1Hours: 0, ot2Hours: 0 });
   }, [open, record, form]);
 
   return (
@@ -100,6 +102,7 @@ export const SalaryFormModal = ({
               poyaDays: values.poyaDays ?? 0,
               sundayDays: values.sundayDays ?? 0,
               leaveDays: values.leaveDays ?? 0,
+              mercantileDays: values.mercantileDays ?? 0,
               incentive: values.incentive ?? 0,
               welfareDeduction: values.welfareDeduction ?? 0,
               advanceDeduction: values.advanceDeduction ?? 0,
@@ -139,27 +142,20 @@ export const SalaryFormModal = ({
             </Form.Item>
 
             <Form.Item
+              name="mercantileDays"
+              label="Worked mercantile holidays"
+              extra={`${formatLKR(s.mercantileRate)} / day (basic), in gross`}
+              rules={[{ required: true, message: "Enter 0 if none." }]}
+            >
+              <InputNumber className="!w-full" min={0} max={10} precision={0} />
+            </Form.Item>
+            <Form.Item
               name="leaveDays"
               label="Worked leave days"
-              extra={`${formatLKR(s.leaveRate)} / day (× 1.5)`}
+              extra={`${formatLKR(s.leaveRate)} / day (× 1.5), added after EPF`}
               rules={[{ required: true, message: "Enter 0 if none." }]}
             >
               <InputNumber className="!w-full" min={0} max={31} precision={0} />
-            </Form.Item>
-            <Form.Item
-              name="incentive"
-              label="Incentive"
-              extra="Added after EPF"
-              rules={[{ required: true, message: "Enter 0 if none." }]}
-            >
-              <InputNumber
-                className="!w-full"
-                min={0}
-                precision={2}
-                prefix="Rs."
-                formatter={moneyFormatter}
-                parser={moneyParser}
-              />
             </Form.Item>
 
             <Form.Item
@@ -177,6 +173,22 @@ export const SalaryFormModal = ({
               rules={[{ required: true, message: "Enter 0 if none." }]}
             >
               <InputNumber className="!w-full" min={0} max={300} precision={1} step={0.5} />
+            </Form.Item>
+
+            <Form.Item
+              name="incentive"
+              label="Incentive"
+              extra="Added after EPF"
+              rules={[{ required: true, message: "Enter 0 if none." }]}
+            >
+              <InputNumber
+                className="!w-full"
+                min={0}
+                precision={2}
+                prefix="Rs."
+                formatter={moneyFormatter}
+                parser={moneyParser}
+              />
             </Form.Item>
           </div>
 
@@ -234,21 +246,27 @@ export const SalaryFormModal = ({
           </div>
           <div className="mt-1 flex justify-between text-zinc-600">
             <span>
-              {leaveDays} leave × {formatLKR(s.leaveRate)}
+              {mercantileDays} mercantile × {formatLKR(s.mercantileRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.leavePay)}</span>
+            <span className="tabular-nums">{formatLKR(s.mercantilePay)}</span>
           </div>
           <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>Gross salary</span>
             <span className="tabular-nums">{formatLKR(s.dayPay)}</span>
           </div>
           <div className="mt-1 flex justify-between text-zinc-600">
-            <span>EPF (8% of {formatLKR(s.normalPay)})</span>
+            <span>EPF (8% of gross)</span>
             <span className="tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
           </div>
           <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>Salary after EPF</span>
             <span className="tabular-nums">{formatLKR(s.afterEpf)}</span>
+          </div>
+          <div className="mt-1 flex justify-between text-zinc-600">
+            <span>
+              + {leaveDays} leave days × {formatLKR(s.leaveRate)}
+            </span>
+            <span className="tabular-nums">{formatLKR(s.leavePay)}</span>
           </div>
           <div className="mt-1 flex justify-between text-zinc-600">
             <span>

@@ -28,6 +28,8 @@ export type SalaryInput = {
   leaveDays: number;
   /** Mercantile holidays worked - paid at basic salary per day, included in gross (EPF applies). */
   mercantileDays: number;
+  /** Night shifts worked - paid at basic / NIGHT_SHIFT_DIVISOR per day, included in gross (EPF applies). */
+  nightShiftDays: number;
   /** Fixed incentive amount (Rs.) - added after EPF. */
   incentive: number;
   /** Deductions (Rs.), taken off at the end. */
@@ -60,16 +62,19 @@ export const ETF_EMPLOYER_RATE = 0.03;
 export const HOURS_PER_DAY = 8;
 export const OT1_MULTIPLIER = 1.5;
 export const OT2_MULTIPLIER = 2;
+/** Night shift pay per day = basic / 2. */
+export const NIGHT_SHIFT_DIVISOR = 2;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Gross   = (basic x worked days) + 1.5 x basic x (poya days + Sundays) + (basic x mercantile holidays)
+ *         + (basic / 2 x night shift days)
  * EPF     = 8% of gross.
  * After EPF, add: worked leave days (basic x 1.5), OT1 (basic / 8 x 1.5 per hour),
  *                 OT2 (basic / 8 x 2 per hour) and incentive.
  * Net     = gross - EPF + leave pay + OT pay + incentive - (welfare + advance + other deductions).
- * Employer EPF 12% and ETF 3% of (basic x worked days) are returned for display only.
+ * Employer EPF 12% and ETF 3% of gross are returned for display only (not added to salary).
  * Basic salary is per day, from System Configs (BASIC_SALARY).
  */
 export const calculateSalary = (dailyRate: number, days: SalaryInput) => {
@@ -82,11 +87,13 @@ export const calculateSalary = (dailyRate: number, days: SalaryInput) => {
   const leavePay = round2(leaveRate * days.leaveDays);
   const mercantileRate = round2(dailyRate);
   const mercantilePay = round2(mercantileRate * days.mercantileDays);
+  const nightShiftRate = round2(dailyRate / NIGHT_SHIFT_DIVISOR);
+  const nightShiftPay = round2(nightShiftRate * days.nightShiftDays);
   const ot1Rate = round2((dailyRate / HOURS_PER_DAY) * OT1_MULTIPLIER);
   const ot1Pay = round2(ot1Rate * days.ot1Hours);
   const ot2Rate = round2((dailyRate / HOURS_PER_DAY) * OT2_MULTIPLIER);
   const ot2Pay = round2(ot2Rate * days.ot2Hours);
-  const dayPay = round2(normalPay + poyaPay + sundayPay + mercantilePay);
+  const dayPay = round2(normalPay + poyaPay + sundayPay + mercantilePay + nightShiftPay);
   const epf = round2(dayPay * EPF_EMPLOYEE_RATE);
   const afterEpf = round2(dayPay - epf);
   return {
@@ -99,6 +106,8 @@ export const calculateSalary = (dailyRate: number, days: SalaryInput) => {
     leavePay,
     mercantileRate,
     mercantilePay,
+    nightShiftRate,
+    nightShiftPay,
     incentive: days.incentive,
     ot1Rate,
     ot1Pay,
@@ -107,8 +116,8 @@ export const calculateSalary = (dailyRate: number, days: SalaryInput) => {
     dayPay,
     epf,
     afterEpf,
-    epfEmployer: round2(normalPay * EPF_EMPLOYER_RATE),
-    etfEmployer: round2(normalPay * ETF_EMPLOYER_RATE),
+    epfEmployer: round2(dayPay * EPF_EMPLOYER_RATE),
+    etfEmployer: round2(dayPay * ETF_EMPLOYER_RATE),
     totalBeforeDeductions: round2(afterEpf + leavePay + ot1Pay + ot2Pay + days.incentive),
     totalDeductions: round2(days.welfareDeduction + days.advanceDeduction + days.otherDeduction),
     netSalary: round2(
@@ -150,6 +159,7 @@ export const buildMockSalaries = (period: string, dailyRate: number): SalaryReco
     sundayDays: i % 4,
     leaveDays: i % 5 === 0 ? 1 : 0,
     mercantileDays: i % 4 === 1 ? 1 : 0,
+    nightShiftDays: i % 3 === 1 ? 4 : 0,
     incentive: i % 3 === 0 ? 2500 : 0,
     welfareDeduction: 200,
     advanceDeduction: i % 4 === 0 ? 5000 : 0,

@@ -36,13 +36,14 @@ export const SalaryFormModal = ({
   const sundayDays = Form.useWatch("sundayDays", form) ?? 0;
   const leaveDays = Form.useWatch("leaveDays", form) ?? 0;
   const mercantileDays = Form.useWatch("mercantileDays", form) ?? 0;
+  const nightShiftDays = Form.useWatch("nightShiftDays", form) ?? 0;
   const incentive = Form.useWatch("incentive", form) ?? 0;
   const welfareDeduction = Form.useWatch("welfareDeduction", form) ?? 0;
   const advanceDeduction = Form.useWatch("advanceDeduction", form) ?? 0;
   const otherDeduction = Form.useWatch("otherDeduction", form) ?? 0;
   const ot1Hours = Form.useWatch("ot1Hours", form) ?? 0;
   const ot2Hours = Form.useWatch("ot2Hours", form) ?? 0;
-  const s = calculateSalary(dailyRate, { workedDays, poyaDays, sundayDays, leaveDays, mercantileDays, incentive, welfareDeduction, advanceDeduction, otherDeduction, ot1Hours, ot2Hours });
+  const s = calculateSalary(dailyRate, { workedDays, poyaDays, sundayDays, leaveDays, mercantileDays, nightShiftDays, incentive, welfareDeduction, advanceDeduction, otherDeduction, ot1Hours, ot2Hours });
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +55,7 @@ export const SalaryFormModal = ({
             sundayDays: record.sundayDays,
             leaveDays: record.leaveDays,
             mercantileDays: record.mercantileDays,
+            nightShiftDays: record.nightShiftDays,
             incentive: record.incentive,
             welfareDeduction: record.welfareDeduction,
             advanceDeduction: record.advanceDeduction,
@@ -61,7 +63,7 @@ export const SalaryFormModal = ({
             ot1Hours: record.ot1Hours,
             ot2Hours: record.ot2Hours,
           }
-        : { poyaDays: 0, sundayDays: 0, leaveDays: 0, mercantileDays: 0, incentive: 0, welfareDeduction: 0, advanceDeduction: 0, otherDeduction: 0, ot1Hours: 0, ot2Hours: 0 });
+        : { poyaDays: 0, sundayDays: 0, leaveDays: 0, mercantileDays: 0, nightShiftDays: 0, incentive: 0, welfareDeduction: 0, advanceDeduction: 0, otherDeduction: 0, ot1Hours: 0, ot2Hours: 0 });
   }, [open, record, form]);
 
   return (
@@ -103,6 +105,7 @@ export const SalaryFormModal = ({
               sundayDays: values.sundayDays ?? 0,
               leaveDays: values.leaveDays ?? 0,
               mercantileDays: values.mercantileDays ?? 0,
+              nightShiftDays: values.nightShiftDays ?? 0,
               incentive: values.incentive ?? 0,
               welfareDeduction: values.welfareDeduction ?? 0,
               advanceDeduction: values.advanceDeduction ?? 0,
@@ -175,6 +178,14 @@ export const SalaryFormModal = ({
               <InputNumber className="!w-full" min={0} max={300} precision={1} step={0.5} />
             </Form.Item>
 
+            <Form.Item
+              name="nightShiftDays"
+              label="Night shift days"
+              extra={`${formatLKR(s.nightShiftRate)} / day (basic ÷ 2), in gross`}
+              rules={[{ required: true, message: "Enter 0 if none." }]}
+            >
+              <InputNumber className="!w-full" min={0} max={31} precision={0} />
+            </Form.Item>
             <Form.Item
               name="incentive"
               label="Incentive"
@@ -250,6 +261,12 @@ export const SalaryFormModal = ({
             </span>
             <span className="tabular-nums">{formatLKR(s.mercantilePay)}</span>
           </div>
+          <div className="mt-1 flex justify-between text-zinc-600">
+            <span>
+              {nightShiftDays} night shifts × {formatLKR(s.nightShiftRate)}
+            </span>
+            <span className="tabular-nums">{formatLKR(s.nightShiftPay)}</span>
+          </div>
           <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>Gross salary</span>
             <span className="tabular-nums">{formatLKR(s.dayPay)}</span>
@@ -307,11 +324,11 @@ export const SalaryFormModal = ({
           <div className="mt-3 border-t border-dashed border-zinc-300 pt-2 text-xs text-zinc-500">
             <p className="mb-1 font-semibold uppercase tracking-wide">Company side (not added to salary)</p>
             <div className="flex justify-between">
-              <span>Employer EPF 12%</span>
+              <span>Employer EPF 12% of gross</span>
               <span className="tabular-nums">{formatLKR(s.epfEmployer)}</span>
             </div>
             <div className="mt-0.5 flex justify-between">
-              <span>Employer ETF 3%</span>
+              <span>Employer ETF 3% of gross</span>
               <span className="tabular-nums">{formatLKR(s.etfEmployer)}</span>
             </div>
           </div>

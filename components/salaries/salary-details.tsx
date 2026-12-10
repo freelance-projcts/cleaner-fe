@@ -47,6 +47,11 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           detail={`${record.mercantileDays} days × ${formatLKR(s.mercantileRate)} (basic)`}
           value={s.mercantilePay}
         />
+        <Line
+          label="Night shift days"
+          detail={`${record.nightShiftDays} days × ${formatLKR(s.nightShiftRate)} (basic ÷ 2)`}
+          value={s.nightShiftPay}
+        />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>Gross salary</span>
           <span className="tabular-nums">{formatLKR(s.dayPay)}</span>
@@ -104,11 +109,11 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           Company contributions (not added to salary)
         </p>
         <div className="flex justify-between text-zinc-600">
-          <span>Employer EPF 12% of {formatLKR(s.normalPay)}</span>
+          <span>Employer EPF 12% of gross ({formatLKR(s.dayPay)})</span>
           <span className="tabular-nums">{formatLKR(s.epfEmployer)}</span>
         </div>
         <div className="mt-1 flex justify-between text-zinc-600">
-          <span>Employer ETF 3% of {formatLKR(s.normalPay)}</span>
+          <span>Employer ETF 3% of gross ({formatLKR(s.dayPay)})</span>
           <span className="tabular-nums">{formatLKR(s.etfEmployer)}</span>
         </div>
       </div>

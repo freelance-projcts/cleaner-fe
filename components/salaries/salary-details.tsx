@@ -34,8 +34,13 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
         />
         <Line
           label="Worked poya days"
-          detail={`${record.poyaDays} days × ${formatLKR(s.poyaRate)} (basic × 1.5)`}
+          detail={`${record.poyaDays} days × ${formatLKR(s.poyaRate)} (basic × 0.5)`}
           value={s.poyaPay}
+        />
+        <Line
+          label="Extra poya days"
+          detail={`${record.extraPoyaDays} days × ${formatLKR(s.extraPoyaRate)} (basic × 1.5)`}
+          value={s.extraPoyaPay}
         />
         <Line
           label="Worked Sundays"
@@ -46,6 +51,11 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           label="Worked mercantile holidays"
           detail={`${record.mercantileDays} days × ${formatLKR(s.mercantileRate)} (basic)`}
           value={s.mercantilePay}
+        />
+        <Line
+          label="Company holidays"
+          detail={`${record.companyHolidayDays} days × ${formatLKR(s.companyHolidayRate)} (basic)`}
+          value={s.companyHolidayPay}
         />
         <Line
           label="Night shift days"
@@ -69,8 +79,13 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
         </div>
         <Line
           label="Worked leave days"
-          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic × 1.5)`}
+          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic)`}
           value={s.leavePay}
+        />
+        <Line
+          label="Deep cleaning days"
+          detail={`${record.deepCleaningDays} days × ${formatLKR(s.deepCleaningRate)} (basic × 2.5)`}
+          value={s.deepCleaningPay}
         />
         <Line
           label="OT1"
@@ -83,6 +98,9 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           value={s.ot2Pay}
         />
         <Line label="Incentive" detail="Fixed amount" value={s.incentive} />
+        <Line label="Allowance" detail="Fixed amount" value={s.allowance} />
+        <Line label="Arrears" detail="Fixed amount" value={s.arrears} />
+        <Line label="Bypart" detail="Fixed amount" value={s.bypart} />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>Total earnings</span>
           <span className="tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
@@ -91,7 +109,8 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           [
             ["Welfare", record.welfareDeduction],
             ["Advance", record.advanceDeduction],
-            ["Other deduction", record.otherDeduction],
+            ["Shantha Stores", record.shanthaStoresDeduction],
+            ["Singer", record.singerDeduction],
           ] as const
         ).map(([label, value]) => (
           <div key={label} className="flex justify-between gap-3 px-4 py-2.5 text-sm">

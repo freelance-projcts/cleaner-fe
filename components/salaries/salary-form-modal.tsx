@@ -33,17 +33,24 @@ export const SalaryFormModal = ({
   const isEdit = record !== null;
   const workedDays = Form.useWatch("workedDays", form) ?? 0;
   const poyaDays = Form.useWatch("poyaDays", form) ?? 0;
+  const extraPoyaDays = Form.useWatch("extraPoyaDays", form) ?? 0;
   const sundayDays = Form.useWatch("sundayDays", form) ?? 0;
   const leaveDays = Form.useWatch("leaveDays", form) ?? 0;
   const mercantileDays = Form.useWatch("mercantileDays", form) ?? 0;
+  const companyHolidayDays = Form.useWatch("companyHolidayDays", form) ?? 0;
+  const deepCleaningDays = Form.useWatch("deepCleaningDays", form) ?? 0;
   const nightShiftDays = Form.useWatch("nightShiftDays", form) ?? 0;
   const incentive = Form.useWatch("incentive", form) ?? 0;
+  const allowance = Form.useWatch("allowance", form) ?? 0;
+  const arrears = Form.useWatch("arrears", form) ?? 0;
+  const bypart = Form.useWatch("bypart", form) ?? 0;
   const welfareDeduction = Form.useWatch("welfareDeduction", form) ?? 0;
   const advanceDeduction = Form.useWatch("advanceDeduction", form) ?? 0;
-  const otherDeduction = Form.useWatch("otherDeduction", form) ?? 0;
+  const shanthaStoresDeduction = Form.useWatch("shanthaStoresDeduction", form) ?? 0;
+  const singerDeduction = Form.useWatch("singerDeduction", form) ?? 0;
   const ot1Hours = Form.useWatch("ot1Hours", form) ?? 0;
   const ot2Hours = Form.useWatch("ot2Hours", form) ?? 0;
-  const s = calculateSalary(dailyRate, { workedDays, poyaDays, sundayDays, leaveDays, mercantileDays, nightShiftDays, incentive, welfareDeduction, advanceDeduction, otherDeduction, ot1Hours, ot2Hours });
+  const s = calculateSalary(dailyRate, { workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction, ot1Hours, ot2Hours });
 
   useEffect(() => {
     if (!open) return;
@@ -52,18 +59,25 @@ export const SalaryFormModal = ({
         ? {
             workedDays: record.workedDays,
             poyaDays: record.poyaDays,
+            extraPoyaDays: record.extraPoyaDays,
             sundayDays: record.sundayDays,
             leaveDays: record.leaveDays,
             mercantileDays: record.mercantileDays,
+            companyHolidayDays: record.companyHolidayDays,
+            deepCleaningDays: record.deepCleaningDays,
             nightShiftDays: record.nightShiftDays,
             incentive: record.incentive,
+            allowance: record.allowance,
+            arrears: record.arrears,
+            bypart: record.bypart,
             welfareDeduction: record.welfareDeduction,
             advanceDeduction: record.advanceDeduction,
-            otherDeduction: record.otherDeduction,
+            shanthaStoresDeduction: record.shanthaStoresDeduction,
+            singerDeduction: record.singerDeduction,
             ot1Hours: record.ot1Hours,
             ot2Hours: record.ot2Hours,
           }
-        : { poyaDays: 0, sundayDays: 0, leaveDays: 0, mercantileDays: 0, nightShiftDays: 0, incentive: 0, welfareDeduction: 0, advanceDeduction: 0, otherDeduction: 0, ot1Hours: 0, ot2Hours: 0 });
+        : { poyaDays: 0, extraPoyaDays: 0, sundayDays: 0, leaveDays: 0, mercantileDays: 0, companyHolidayDays: 0, deepCleaningDays: 0, nightShiftDays: 0, incentive: 0, allowance: 0, arrears: 0, bypart: 0, welfareDeduction: 0, advanceDeduction: 0, shanthaStoresDeduction: 0, singerDeduction: 0, ot1Hours: 0, ot2Hours: 0 });
   }, [open, record, form]);
 
   return (
@@ -102,14 +116,21 @@ export const SalaryFormModal = ({
             onSubmit({
               workedDays: values.workedDays,
               poyaDays: values.poyaDays ?? 0,
+              extraPoyaDays: values.extraPoyaDays ?? 0,
               sundayDays: values.sundayDays ?? 0,
               leaveDays: values.leaveDays ?? 0,
               mercantileDays: values.mercantileDays ?? 0,
+              companyHolidayDays: values.companyHolidayDays ?? 0,
+              deepCleaningDays: values.deepCleaningDays ?? 0,
               nightShiftDays: values.nightShiftDays ?? 0,
               incentive: values.incentive ?? 0,
+              allowance: values.allowance ?? 0,
+              arrears: values.arrears ?? 0,
+              bypart: values.bypart ?? 0,
               welfareDeduction: values.welfareDeduction ?? 0,
               advanceDeduction: values.advanceDeduction ?? 0,
-              otherDeduction: values.otherDeduction ?? 0,
+              shanthaStoresDeduction: values.shanthaStoresDeduction ?? 0,
+              singerDeduction: values.singerDeduction ?? 0,
               ot1Hours: values.ot1Hours ?? 0,
               ot2Hours: values.ot2Hours ?? 0,
             })
@@ -130,7 +151,15 @@ export const SalaryFormModal = ({
             <Form.Item
               name="poyaDays"
               label="Worked poya days"
-              extra={`${formatLKR(s.poyaRate)} / day (× 1.5)`}
+              extra={`${formatLKR(s.poyaRate)} / day (× 0.5)`}
+              rules={[{ required: true, message: "Enter 0 if none." }]}
+            >
+              <InputNumber className="!w-full" min={0} max={5} precision={0} />
+            </Form.Item>
+            <Form.Item
+              name="extraPoyaDays"
+              label="Extra poya days"
+              extra={`${formatLKR(s.extraPoyaRate)} / day (× 1.5), in gross`}
               rules={[{ required: true, message: "Enter 0 if none." }]}
             >
               <InputNumber className="!w-full" min={0} max={5} precision={0} />
@@ -143,6 +172,14 @@ export const SalaryFormModal = ({
             >
               <InputNumber className="!w-full" min={0} max={5} precision={0} />
             </Form.Item>
+            <Form.Item
+              name="deepCleaningDays"
+              label="Deep cleaning days"
+              extra={`${formatLKR(s.deepCleaningRate)} / day (× 2.5), added after EPF`}
+              rules={[{ required: true, message: "Enter 0 if none." }]}
+            >
+              <InputNumber className="!w-full" min={0} max={31} precision={0} />
+            </Form.Item>
 
             <Form.Item
               name="mercantileDays"
@@ -153,9 +190,17 @@ export const SalaryFormModal = ({
               <InputNumber className="!w-full" min={0} max={10} precision={0} />
             </Form.Item>
             <Form.Item
+              name="companyHolidayDays"
+              label="Company holidays"
+              extra={`${formatLKR(s.companyHolidayRate)} / day (basic), in gross`}
+              rules={[{ required: true, message: "Enter 0 if none." }]}
+            >
+              <InputNumber className="!w-full" min={0} max={31} precision={0} />
+            </Form.Item>
+            <Form.Item
               name="leaveDays"
               label="Worked leave days"
-              extra={`${formatLKR(s.leaveRate)} / day (× 1.5), added after EPF`}
+              extra={`${formatLKR(s.leaveRate)} / day (basic), added after EPF`}
               rules={[{ required: true, message: "Enter 0 if none." }]}
             >
               <InputNumber className="!w-full" min={0} max={31} precision={0} />
@@ -201,17 +246,42 @@ export const SalaryFormModal = ({
                 parser={moneyParser}
               />
             </Form.Item>
+            {(
+              [
+                ["allowance", "Allowance"],
+                ["arrears", "Arrears"],
+                ["bypart", "Bypart"],
+              ] as const
+            ).map(([name, label]) => (
+              <Form.Item
+                key={name}
+                name={name}
+                label={label}
+                extra="Added after EPF"
+                rules={[{ required: true, message: "Enter 0 if none." }]}
+              >
+                <InputNumber
+                  className="!w-full"
+                  min={0}
+                  precision={2}
+                  prefix="Rs."
+                  formatter={moneyFormatter}
+                  parser={moneyParser}
+                />
+              </Form.Item>
+            ))}
           </div>
 
           <p className="mb-2 border-t border-zinc-100 pt-3 text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Deductions
           </p>
-          <div className="grid grid-cols-3 gap-x-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             {(
               [
                 ["welfareDeduction", "Welfare"],
                 ["advanceDeduction", "Advance"],
-                ["otherDeduction", "Other"],
+                ["shanthaStoresDeduction", "Shantha Stores"],
+                ["singerDeduction", "Singer"],
               ] as const
             ).map(([name, label]) => (
               <Form.Item
@@ -251,6 +321,12 @@ export const SalaryFormModal = ({
           </div>
           <div className="mt-1 flex justify-between text-zinc-600">
             <span>
+              {extraPoyaDays} extra poya × {formatLKR(s.extraPoyaRate)}
+            </span>
+            <span className="tabular-nums">{formatLKR(s.extraPoyaPay)}</span>
+          </div>
+          <div className="mt-1 flex justify-between text-zinc-600">
+            <span>
               {sundayDays} Sundays × {formatLKR(s.sundayRate)}
             </span>
             <span className="tabular-nums">{formatLKR(s.sundayPay)}</span>
@@ -260,6 +336,12 @@ export const SalaryFormModal = ({
               {mercantileDays} mercantile × {formatLKR(s.mercantileRate)}
             </span>
             <span className="tabular-nums">{formatLKR(s.mercantilePay)}</span>
+          </div>
+          <div className="mt-1 flex justify-between text-zinc-600">
+            <span>
+              {companyHolidayDays} company holidays × {formatLKR(s.companyHolidayRate)}
+            </span>
+            <span className="tabular-nums">{formatLKR(s.companyHolidayPay)}</span>
           </div>
           <div className="mt-1 flex justify-between text-zinc-600">
             <span>
@@ -287,6 +369,12 @@ export const SalaryFormModal = ({
           </div>
           <div className="mt-1 flex justify-between text-zinc-600">
             <span>
+              + {deepCleaningDays} deep cleaning × {formatLKR(s.deepCleaningRate)}
+            </span>
+            <span className="tabular-nums">{formatLKR(s.deepCleaningPay)}</span>
+          </div>
+          <div className="mt-1 flex justify-between text-zinc-600">
+            <span>
               + OT1 {ot1Hours} h × {formatLKR(s.ot1Rate)}
             </span>
             <span className="tabular-nums">{formatLKR(s.ot1Pay)}</span>
@@ -301,6 +389,18 @@ export const SalaryFormModal = ({
             <span>+ Incentive</span>
             <span className="tabular-nums">{formatLKR(s.incentive)}</span>
           </div>
+          {(
+            [
+              ["Allowance", s.allowance],
+              ["Arrears", s.arrears],
+              ["Bypart", s.bypart],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="mt-1 flex justify-between text-zinc-600">
+              <span>+ {label}</span>
+              <span className="tabular-nums">{formatLKR(value)}</span>
+            </div>
+          ))}
           <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>Total earnings</span>
             <span className="tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
@@ -309,7 +409,8 @@ export const SalaryFormModal = ({
             [
               ["Welfare", welfareDeduction],
               ["Advance", advanceDeduction],
-              ["Other", otherDeduction],
+              ["Shantha Stores", shanthaStoresDeduction],
+              ["Singer", singerDeduction],
             ] as const
           ).map(([label, value]) => (
             <div key={label} className="mt-1 flex justify-between text-zinc-600">

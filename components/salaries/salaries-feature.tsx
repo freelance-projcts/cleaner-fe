@@ -157,7 +157,7 @@ export const SalariesFeature = () => {
       title: "Action",
       key: "action",
       fixed: "right",
-      width: 360,
+      width: "22.5rem",
       render: (_, r) => (
         <div className="flex flex-wrap items-center gap-1.5">
           {r.record ? (
@@ -267,7 +267,7 @@ export const SalariesFeature = () => {
               <p className="text-xs text-zinc-500">{b.city}</p>
               <div className="mt-4 flex items-end justify-between gap-2">
                 <div>
-                  <p className="text-[11px] text-zinc-400">Payroll · {period.format("MMM")}</p>
+                  <p className="text-[0.6875rem] text-zinc-400">Payroll · {period.format("MMM")}</p>
                   <p className="font-semibold tabular-nums text-zinc-900">{formatLKR(total)}</p>
                 </div>
                 <p className="text-xs text-zinc-500">

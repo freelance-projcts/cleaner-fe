@@ -162,7 +162,7 @@ export const SalaryViewModal = ({
     title="Salary details"
     open={open}
     onCancel={onClose}
-    width={560}
+    width="35rem"
     centered
     destroyOnHidden
     footer={
@@ -202,7 +202,7 @@ export const PaySheetModal = ({ open, employee, branch, record, periodLabel, onC
     title="Pay sheet"
     open={open}
     onCancel={onClose}
-    width={640}
+    width="40rem"
     centered
     destroyOnHidden
     footer={
@@ -239,7 +239,7 @@ export const PaySheetModal = ({ open, employee, branch, record, periodLabel, onC
             ["Period", periodLabel],
           ].map(([k, v]) => (
             <div key={k}>
-              <p className="text-[11px] text-zinc-400">{k}</p>
+              <p className="text-[0.6875rem] text-zinc-400">{k}</p>
               <p className="font-medium text-zinc-800">{v}</p>
             </div>
           ))}
@@ -251,7 +251,7 @@ export const PaySheetModal = ({ open, employee, branch, record, periodLabel, onC
           <div className="border-t border-zinc-300 pt-2">Prepared by</div>
           <div className="border-t border-zinc-300 pt-2">Employee signature</div>
         </div>
-        <p className="mt-6 text-center text-[10px] text-zinc-400">
+        <p className="mt-6 text-center text-[0.625rem] text-zinc-400">
           Generated {new Date().toLocaleString()} · Computer-generated pay sheet
         </p>
       </div>

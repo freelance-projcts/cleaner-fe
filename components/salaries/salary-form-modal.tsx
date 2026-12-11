@@ -94,7 +94,7 @@ export const SalaryFormModal = ({
       }
       open={open}
       onCancel={onClose}
-      width={860}
+      width="53.75rem" // 860px at 100%; rem so it grows with the text-size setting
       destroyOnHidden
       centered
       footer={
@@ -106,7 +106,7 @@ export const SalaryFormModal = ({
         </div>
       }
     >
-      <div className="mt-4 grid gap-6 md:grid-cols-[1fr_340px]">
+      <div className="mt-4 grid gap-6 md:grid-cols-[1fr_21.25rem]">
         {/* Left: inputs */}
         <Form
           form={form}

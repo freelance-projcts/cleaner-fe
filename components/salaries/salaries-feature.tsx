@@ -157,35 +157,42 @@ export const SalariesFeature = () => {
       title: "Action",
       key: "action",
       fixed: "right",
-      width: "22.5rem",
-      render: (_, r) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {r.record ? (
-            <Button size="small" icon={<EditOutlined />} disabled={!rate} onClick={() => open("form", r)}>
-              Edit salary
-            </Button>
-          ) : (
-            <Button size="small" type="primary" icon={<PlusOutlined />} disabled={!rate} onClick={() => open("form", r)}>
-              Add salary details
-            </Button>
-          )}
-          <Tooltip title={r.record ? undefined : "Add salary details first"}>
-            <Button size="small" icon={<EyeOutlined />} disabled={!r.record} onClick={() => open("view", r)}>
-              View
-            </Button>
-          </Tooltip>
-          <Tooltip title={r.record ? undefined : "Add salary details first"}>
-            <Button
-              size="small"
-              icon={<FileTextOutlined />}
-              disabled={!r.record}
-              onClick={() => open("paysheet", r)}
-            >
-              Pay sheet
-            </Button>
-          </Tooltip>
-        </div>
-      ),
+      align: "center",
+      render: (_, r) => {
+        const formLabel = r.record ? "Edit salary" : "Add salary details";
+        const needsRecord = "Add salary details first";
+        return (
+          <div className="flex items-center justify-center gap-1">
+            <Tooltip title={rate ? formLabel : "Set BASIC_SALARY in System Configs first"}>
+              <Button
+                type="text"
+                icon={r.record ? <EditOutlined /> : <PlusOutlined className="!text-brand" />}
+                aria-label={formLabel}
+                disabled={!rate}
+                onClick={() => open("form", r)}
+              />
+            </Tooltip>
+            <Tooltip title={r.record ? "View salary" : needsRecord}>
+              <Button
+                type="text"
+                icon={<EyeOutlined />}
+                aria-label="View salary"
+                disabled={!r.record}
+                onClick={() => open("view", r)}
+              />
+            </Tooltip>
+            <Tooltip title={r.record ? "Pay sheet" : needsRecord}>
+              <Button
+                type="text"
+                icon={<FileTextOutlined />}
+                aria-label="Pay sheet"
+                disabled={!r.record}
+                onClick={() => open("paysheet", r)}
+              />
+            </Tooltip>
+          </div>
+        );
+      },
     },
   ];
 

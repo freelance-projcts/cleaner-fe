@@ -1,16 +1,25 @@
 "use client";
 
 import { EditOutlined, PrinterOutlined } from "@ant-design/icons";
-import { Button, Descriptions, Modal } from "antd";
+import { Button, Descriptions, Modal, Tag, Tooltip } from "antd";
 
 import { COMPANY } from "@/constants/company";
-import {
-  calculateSalary,
-  formatLKR,
-  type SalaryBranch,
-  type SalaryEmployee,
-  type SalaryRecord,
-} from "@/lib/mock/salaries";
+import type { Salary, SalaryEmployee } from "@/lib/api/salaries";
+import { formatDateTime } from "@/lib/format";
+import { calculateSalary, fmtNum, fmtPct, formatLKR } from "@/lib/salary";
+
+type SalaryBranch = { id: string; name: string; city: string };
+
+export const SalaryStatusTag = ({ status }: { status: Salary["status"] }) =>
+  status === "COMPLETED" ? (
+    <Tag color="green" variant="filled">
+      Completed
+    </Tag>
+  ) : (
+    <Tag color="blue" variant="filled">
+      Draft
+    </Tag>
+  );
 
 const Line = ({ label, detail, value }: { label: string; detail: string; value: number }) => (
   <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
@@ -22,8 +31,10 @@ const Line = ({ label, detail, value }: { label: string; detail: string; value: 
   </div>
 );
 
-const Breakdown = ({ record }: { record: SalaryRecord }) => {
-  const s = calculateSalary(record.dailyRate, record);
+/** Recalculated from the salary's own snapshot (rate + rules), so it always matches what was saved. */
+const Breakdown = ({ record }: { record: Salary }) => {
+  const r = record.rules;
+  const s = calculateSalary(record.dailyRate, r, record);
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-200">
       <div className="divide-y divide-zinc-100">
@@ -34,32 +45,32 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
         />
         <Line
           label="Worked poya days"
-          detail={`${record.poyaDays} days × ${formatLKR(s.poyaRate)} (basic × 0.5)`}
+          detail={`${record.poyaDays} days × ${formatLKR(s.poyaRate)} (basic × ${fmtNum(r.poyaDayMultiplier)})`}
           value={s.poyaPay}
         />
         <Line
           label="Extra poya days"
-          detail={`${record.extraPoyaDays} days × ${formatLKR(s.extraPoyaRate)} (basic × 1.5)`}
+          detail={`${record.extraPoyaDays} days × ${formatLKR(s.extraPoyaRate)} (basic × ${fmtNum(r.extraPoyaDayMultiplier)})`}
           value={s.extraPoyaPay}
         />
         <Line
           label="Worked Sundays"
-          detail={`${record.sundayDays} days × ${formatLKR(s.sundayRate)} (basic × 1.5)`}
+          detail={`${record.sundayDays} days × ${formatLKR(s.sundayRate)} (basic × ${fmtNum(r.sundayMultiplier)})`}
           value={s.sundayPay}
         />
         <Line
           label="Worked mercantile holidays"
-          detail={`${record.mercantileDays} days × ${formatLKR(s.mercantileRate)} (basic)`}
+          detail={`${record.mercantileDays} days × ${formatLKR(s.mercantileRate)} (basic × ${fmtNum(r.mercantileDayMultiplier)})`}
           value={s.mercantilePay}
         />
         <Line
           label="Company holidays"
-          detail={`${record.companyHolidayDays} days × ${formatLKR(s.companyHolidayRate)} (basic)`}
+          detail={`${record.companyHolidayDays} days × ${formatLKR(s.companyHolidayRate)} (basic × ${fmtNum(r.companyHolidayMultiplier)})`}
           value={s.companyHolidayPay}
         />
         <Line
           label="Night shift days"
-          detail={`${record.nightShiftDays} days × ${formatLKR(s.nightShiftRate)} (basic ÷ 2)`}
+          detail={`${record.nightShiftDays} days × ${formatLKR(s.nightShiftRate)} (basic ÷ ${fmtNum(r.nightShiftDivisor)})`}
           value={s.nightShiftPay}
         />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
@@ -69,7 +80,7 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
         <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
           <span className="text-zinc-600">
             EPF deduction
-            <span className="block text-xs text-zinc-400">8% of gross salary</span>
+            <span className="block text-xs text-zinc-400">{fmtPct(r.epfEmployeeRate)} of gross salary</span>
           </span>
           <span className="self-center tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
         </div>
@@ -79,28 +90,28 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
         </div>
         <Line
           label="Worked leave days"
-          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic)`}
+          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic × ${fmtNum(r.leaveDayMultiplier)})`}
           value={s.leavePay}
         />
         <Line
           label="Deep cleaning days"
-          detail={`${record.deepCleaningDays} days × ${formatLKR(s.deepCleaningRate)} (basic × 2.5)`}
+          detail={`${record.deepCleaningDays} days × ${formatLKR(s.deepCleaningRate)} (basic × ${fmtNum(r.deepCleaningMultiplier)})`}
           value={s.deepCleaningPay}
         />
         <Line
           label="OT1"
-          detail={`${record.ot1Hours} hours × ${formatLKR(s.ot1Rate)} (basic ÷ 8 × 1.5)`}
+          detail={`${record.ot1Hours} hours × ${formatLKR(s.ot1Rate)} (basic ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot1Multiplier)})`}
           value={s.ot1Pay}
         />
         <Line
           label="OT2"
-          detail={`${record.ot2Hours} hours × ${formatLKR(s.ot2Rate)} (basic ÷ 8 × 2)`}
+          detail={`${record.ot2Hours} hours × ${formatLKR(s.ot2Rate)} (basic ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot2Multiplier)})`}
           value={s.ot2Pay}
         />
-        <Line label="Incentive" detail="Fixed amount" value={s.incentive} />
-        <Line label="Allowance" detail="Fixed amount" value={s.allowance} />
-        <Line label="Arrears" detail="Fixed amount" value={s.arrears} />
-        <Line label="Bypart" detail="Fixed amount" value={s.bypart} />
+        <Line label="Incentive" detail="Fixed amount" value={record.incentive} />
+        <Line label="Allowance" detail="Fixed amount" value={record.allowance} />
+        <Line label="Arrears" detail="Fixed amount" value={record.arrears} />
+        <Line label="Bypart" detail="Fixed amount" value={record.bypart} />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>Total earnings</span>
           <span className="tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
@@ -128,11 +139,11 @@ const Breakdown = ({ record }: { record: SalaryRecord }) => {
           Company contributions (not added to salary)
         </p>
         <div className="flex justify-between text-zinc-600">
-          <span>Employer EPF 12% of gross ({formatLKR(s.dayPay)})</span>
+          <span>Employer EPF {fmtPct(r.epfEmployerRate)} of gross ({formatLKR(s.dayPay)})</span>
           <span className="tabular-nums">{formatLKR(s.epfEmployer)}</span>
         </div>
         <div className="mt-1 flex justify-between text-zinc-600">
-          <span>Employer ETF 3% of gross ({formatLKR(s.dayPay)})</span>
+          <span>Employer ETF {fmtPct(r.etfEmployerRate)} of gross ({formatLKR(s.dayPay)})</span>
           <span className="tabular-nums">{formatLKR(s.etfEmployer)}</span>
         </div>
       </div>
@@ -144,7 +155,9 @@ type DetailsModalProps = {
   open: boolean;
   employee: SalaryEmployee | null;
   branch: SalaryBranch | null;
-  record: SalaryRecord | null;
+  record: Salary | null;
+  /** Display name for record.employeeType (a code). */
+  employeeTypeName?: string | null;
   periodLabel: string;
   onClose: () => void;
 };
@@ -154,10 +167,16 @@ export const SalaryViewModal = ({
   employee,
   branch,
   record,
+  employeeTypeName,
   periodLabel,
   onClose,
   onEdit,
-}: DetailsModalProps & { onEdit: () => void }) => (
+  editDisabledReason,
+}: DetailsModalProps & {
+  onEdit: () => void;
+  /** Set when the user may not edit this salary (e.g. completed and not a super admin). */
+  editDisabledReason?: string | null;
+}) => (
   <Modal
     title="Salary details"
     open={open}
@@ -168,9 +187,11 @@ export const SalaryViewModal = ({
     footer={
       <div className="flex justify-end gap-2">
         <Button onClick={onClose}>Close</Button>
-        <Button type="primary" icon={<EditOutlined />} onClick={onEdit}>
-          Edit
-        </Button>
+        <Tooltip title={editDisabledReason}>
+          <Button type="primary" icon={<EditOutlined />} onClick={onEdit} disabled={!!editDisabledReason}>
+            Edit
+          </Button>
+        </Tooltip>
       </div>
     }
   >
@@ -182,12 +203,24 @@ export const SalaryViewModal = ({
           className="!mb-5"
           items={[
             { label: "Name", children: employee.name },
-            { label: "Designation", children: employee.designation },
+            { label: "Employee type", children: employeeTypeName ?? record.employeeType },
             { label: "EPF No", children: employee.epfNo },
             { label: "Service No", children: employee.serviceNo },
             { label: "Branch", children: branch?.name },
             { label: "Period", children: periodLabel },
-            { label: "Last updated", children: new Date(record.updatedAt).toLocaleString() },
+            { label: "Status", children: <SalaryStatusTag status={record.status} /> },
+            {
+              label: "Last updated",
+              children: `${formatDateTime(record.updatedAt)}${record.updatedBy ? ` by ${record.updatedBy.name}` : ""}`,
+            },
+            ...(record.completedAt
+              ? [
+                  {
+                    label: "Completed",
+                    children: `${formatDateTime(record.completedAt)}${record.completedBy ? ` by ${record.completedBy.name}` : ""}`,
+                  },
+                ]
+              : []),
           ]}
         />
         <Breakdown record={record} />
@@ -197,7 +230,15 @@ export const SalaryViewModal = ({
 );
 
 /** Printable pay sheet. The print CSS in globals.css prints only `.payslip-print`. */
-export const PaySheetModal = ({ open, employee, branch, record, periodLabel, onClose }: DetailsModalProps) => (
+export const PaySheetModal = ({
+  open,
+  employee,
+  branch,
+  record,
+  employeeTypeName,
+  periodLabel,
+  onClose,
+}: DetailsModalProps) => (
   <Modal
     title="Pay sheet"
     open={open}
@@ -226,13 +267,16 @@ export const PaySheetModal = ({ open, employee, branch, record, periodLabel, onC
           <div className="text-right">
             <p className="text-sm font-semibold uppercase tracking-wide text-brand">Pay sheet</p>
             <p className="text-sm text-zinc-700">{periodLabel}</p>
+            {record.status === "DRAFT" ? (
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-600">Draft - not final</p>
+            ) : null}
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-x-8 gap-y-1 py-4 text-sm sm:grid-cols-3">
           {[
             ["Employee", employee.name],
-            ["Designation", employee.designation],
+            ["Employee type", employeeTypeName ?? record.employeeType],
             ["Branch", branch?.name ?? "-"],
             ["EPF No", employee.epfNo],
             ["Service No", employee.serviceNo],

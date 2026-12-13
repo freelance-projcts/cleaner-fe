@@ -70,7 +70,11 @@ export const SystemConfigsFeature = () => {
     placeholderData: keepPreviousData,
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.systemConfigs });
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.systemConfigs });
+    // SALARY_RULES / DAILY_SALARY_RATES feed the salary page's settings.
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.salaries });
+  };
 
   const openCreate = () => {
     setEditing(null);

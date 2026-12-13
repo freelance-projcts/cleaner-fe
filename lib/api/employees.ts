@@ -12,6 +12,8 @@ export type Employee = {
   address: string | null;
   mobileNumber: string | null;
   gender: Gender;
+  /** An EMPLOYEE_TYPES code (e.g. "CLEANER"), or null if not set - show its name via useEmployeeTypeOptions().nameFor. */
+  employeeType: string | null;
   branchId: string;
   branch: { id: string; name: string; city: string };
   createdAt: string;
@@ -28,6 +30,8 @@ export type EmployeeInput = {
   address?: string | null;
   mobileNumber?: string | null;
   gender: Gender;
+  /** An employee type code from `listEmployeeTypes()`; "" or null clears it. */
+  employeeType?: string | null;
   branchId: string;
 };
 
@@ -36,12 +40,20 @@ export type EmployeeSortField = "name" | "epfNo" | "serviceNo" | "appointDate" |
 export type EmployeeListQuery = PageQuery & {
   branchId?: string;
   gender?: Gender;
+  employeeType?: string;
   sortBy?: EmployeeSortField;
   sortOrder?: "asc" | "desc";
 };
 
 export const listEmployees = (query: EmployeeListQuery = {}) =>
   apiFetch<PagedResult<Employee>>("/employees", { query });
+
+/** An employee type from the EMPLOYEE_TYPES system config: `code` is stored, `name` is shown. */
+export type EmployeeTypeOption = { code: string; name: string };
+
+/** The configured employee types, for dropdowns. */
+export const listEmployeeTypes = () =>
+  apiFetch<{ types: EmployeeTypeOption[] }>("/employees/types").then((res) => res.types);
 
 export const createEmployee = (input: EmployeeInput) =>
   apiFetch<{ employee: Employee }>("/employees", { method: "POST", body: input }).then(

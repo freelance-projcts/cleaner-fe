@@ -8,4 +8,5 @@ export const QUERY_KEYS = {
   roles: ["roles"],
   permissionModules: ["permission-modules"],
   systemConfigs: ["system-configs"],
+  salaries: ["salaries"],
 } as const;

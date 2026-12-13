@@ -10,147 +10,193 @@ import {
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, DatePicker, Input, Spin, Table, Tag, Tooltip, type TableProps } from "antd";
 import Link from "next/link";
 import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";
 
-import { PaySheetModal, SalaryViewModal } from "./salary-details";
+import { PaySheetModal, SalaryStatusTag, SalaryViewModal } from "./salary-details";
 import { SalaryFormModal } from "./salary-form-modal";
 import { PageHeader, Panel } from "@/components/common/page-header";
+import { QueryError } from "@/components/common/query-error";
+import { PERMISSIONS } from "@/constants/permissions";
 import ROUTES from "@/constants/routes";
-import { showTotal } from "@/lib/format";
-import { useBasicSalary } from "@/lib/hooks/use-basic-salary";
 import {
-  buildMockSalaries,
-  calculateSalary,
-  formatLKR,
-  MOCK_BRANCHES,
-  MOCK_EMPLOYEES,
-  type SalaryEmployee,
-  type SalaryInput,
-  type SalaryRecord,
-} from "@/lib/mock/salaries";
+  getSalarySettings,
+  getSalarySummary,
+  listBranchSalaries,
+  saveSalary,
+  type SalaryRow,
+  type SalarySettings,
+  type SalaryStatus,
+} from "@/lib/api/salaries";
+import { errorMessage, showTotal } from "@/lib/format";
+import { usePermissions } from "@/lib/hooks/use-permissions";
+import { QUERY_KEYS } from "@/lib/query-keys";
+import { calculateSalary, formatLKR, type SalaryInput, type SalaryRules } from "@/lib/salary";
 
-type Row = SalaryEmployee & { record: SalaryRecord | null; netSalary: number | null };
 type ModalKind = "form" | "view" | "paysheet" | null;
 
-const key = (period: string, employeeId: string) => `${period}:${employeeId}`;
-
-const seed = (period: string, dailyRate: number) =>
-  Object.fromEntries(buildMockSalaries(period, dailyRate).map((r) => [key(period, r.employeeId), r]));
+/**
+ * What a row's salary is calculated with: a completed salary keeps the rate
+ * and rules it was completed with; anything else uses the current settings.
+ * Returns a reason string instead when the salary can't be calculated.
+ */
+const calcBasisFor = (
+  row: SalaryRow,
+  settings: SalarySettings | undefined,
+): { dailyRate: number; rules: SalaryRules } | string => {
+  if (row.salary?.status === "COMPLETED") return { dailyRate: row.salary.dailyRate, rules: row.salary.rules };
+  if (!settings) return "Loading salary settings...";
+  if (!row.employee.employeeType) return "Set this employee's type on the Employees page first";
+  if (!settings.rules) return "SALARY_RULES is missing in System Configs";
+  const type = settings.employeeTypes.find((t) => t.code === row.employee.employeeType);
+  if (!type) return `Employee type ${row.employee.employeeType} is no longer in EMPLOYEE_TYPES`;
+  if (type.basicSalary === null) return `No basic salary set for "${type.name}" in EMPLOYEE_TYPES`;
+  return { dailyRate: type.basicSalary, rules: settings.rules };
+};
 
 export const SalariesFeature = () => {
   const { message } = App.useApp();
-  const { rate, isLoading: rateLoading, isError: rateError, refetch: refetchRate } = useBasicSalary();
-  const dailyRate = rate ?? 0;
+  const queryClient = useQueryClient();
+  const { can, isSuperAdmin } = usePermissions();
+  const canSave = can(PERMISSIONS.SALARIES_SAVE);
+  const canSeeConfigs = can(PERMISSIONS.SYSTEM_CONFIGS_VIEW);
 
   const [period, setPeriod] = useState<Dayjs>(dayjs().startOf("month"));
   const periodKey = period.format("YYYY-MM");
   const periodLabel = period.format("MMMM YYYY");
-
-  // Mock "database": sample records for every month, plus whatever the user adds/edits (overrides).
-  const [edits, setEdits] = useState<Record<string, SalaryRecord>>({});
-  const records = useMemo(
-    () => ({ ...(rate ? seed(periodKey, rate) : {}), ...edits }),
-    [rate, periodKey, edits]
-  );
 
   const [branchId, setBranchId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState<ModalKind>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const changePeriod = (value: Dayjs | null) => {
-    if (!value) return;
-    setPeriod(value.startOf("month"));
-  };
+  const settingsQuery = useQuery({ queryKey: [...QUERY_KEYS.salaries, "settings"], queryFn: getSalarySettings });
+  const settings = settingsQuery.data;
+  /** Display name for an employee type code (the code itself if it's no longer configured). */
+  const typeName = (code: string | null | undefined) =>
+    code ? (settings?.employeeTypes.find((t) => t.code === code)?.name ?? code) : null;
 
-  const rowsFor = (bId: string): Row[] =>
-    MOCK_EMPLOYEES.filter((e) => e.branchId === bId).map((e) => {
-      const record = records[key(periodKey, e.id)] ?? null;
-      return { ...e, record, netSalary: record ? calculateSalary(record.dailyRate, record).netSalary : null };
-    });
+  const summaryQuery = useQuery({
+    queryKey: [...QUERY_KEYS.salaries, "summary", periodKey],
+    queryFn: () => getSalarySummary(periodKey),
+    placeholderData: keepPreviousData,
+  });
 
-  const branchStats = useMemo(
-    () =>
-      MOCK_BRANCHES.map((b) => {
-        const rows = rowsFor(b.id);
-        const done = rows.filter((r) => r.record);
-        return {
-          branch: b,
-          employees: rows.length,
-          completed: done.length,
-          total: done.reduce((sum, r) => sum + (r.netSalary ?? 0), 0),
-        };
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [records]
-  );
+  const rowsQuery = useQuery({
+    queryKey: [...QUERY_KEYS.salaries, "rows", periodKey, branchId],
+    queryFn: () => listBranchSalaries(periodKey, branchId!),
+    enabled: !!branchId,
+  });
 
-  const branch = MOCK_BRANCHES.find((b) => b.id === branchId) ?? null;
-  const allRows = branchId ? rowsFor(branchId) : [];
+  const allRows = useMemo(() => rowsQuery.data ?? [], [rowsQuery.data]);
   const q = search.trim().toLowerCase();
   const rows = q
-    ? allRows.filter((r) => [r.name, r.epfNo, r.serviceNo].some((v) => v.toLowerCase().includes(q)))
+    ? allRows.filter((r) =>
+        [r.employee.name, r.employee.epfNo, r.employee.serviceNo].some((v) => v.toLowerCase().includes(q)),
+      )
     : allRows;
 
-  const active = allRows.find((r) => r.id === activeId) ?? null;
-  const open = (kind: ModalKind, row: Row) => {
-    setActiveId(row.id);
+  const summaries = summaryQuery.data ?? [];
+  const selected = summaries.find((s) => s.branch.id === branchId) ?? null;
+  const active = allRows.find((r) => r.employee.id === activeId) ?? null;
+  const activeBasis = active ? calcBasisFor(active, settings) : null;
+
+  /** Why the signed-in user can't edit this row, or null when they can. */
+  const editBlockedReason = (row: SalaryRow): string | null => {
+    if (!canSave) return "You don't have permission to save salaries";
+    if (row.salary?.status === "COMPLETED" && !isSuperAdmin) return "Completed - only a super admin can change it";
+    const basis = calcBasisFor(row, settings);
+    return typeof basis === "string" ? basis : null;
+  };
+
+  const changePeriod = (value: Dayjs | null) => {
+    if (value) setPeriod(value.startOf("month"));
+  };
+  const open = (kind: ModalKind, row: SalaryRow) => {
+    setActiveId(row.employee.id);
     setModal(kind);
   };
   const close = () => setModal(null);
 
-  const save = (values: SalaryInput) => {
-    if (!active) return;
-    const isEdit = !!active.record;
-    setEdits((prev) => ({
-      ...prev,
-      [key(periodKey, active.id)]: {
+  const saveMutation = useMutation({
+    mutationFn: ({ values, status }: { values: SalaryInput; status: SalaryStatus }) => {
+      if (!active || !activeBasis || typeof activeBasis === "string") throw new Error("Nothing to save");
+      return saveSalary(active.employee.id, periodKey, {
         ...values,
-        dailyRate,
-        employeeId: active.id,
-        period: periodKey,
-        updatedAt: new Date().toISOString(),
-      },
-    }));
-    message.success(`Salary ${isEdit ? "updated" : "added"} for ${active.name} (${periodLabel}).`);
-    close();
-  };
+        status,
+        dailyRate: activeBasis.dailyRate,
+        calculation: calculateSalary(activeBasis.dailyRate, activeBasis.rules, values),
+      });
+    },
+    onSuccess: (salary) => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.salaries });
+      message.success(
+        `Salary ${salary.status === "COMPLETED" ? "completed" : "saved as draft"} for ${active?.employee.name} (${periodLabel}).`,
+      );
+      close();
+    },
+    onError: (err) => {
+      message.error(errorMessage(err, "Could not save the salary."));
+      // The rate or rules may have changed under us - refresh them for the next try.
+      queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.salaries, "settings"] });
+    },
+  });
 
-  const columns: TableProps<Row>["columns"] = [
-    { title: "EPF No", dataIndex: "epfNo", key: "epfNo", sorter: (a, b) => a.epfNo.localeCompare(b.epfNo) },
+  const columns: TableProps<SalaryRow>["columns"] = [
+    {
+      title: "EPF No",
+      key: "epfNo",
+      render: (_, r) => r.employee.epfNo,
+      sorter: (a, b) => a.employee.epfNo.localeCompare(b.employee.epfNo),
+    },
     {
       title: "Service No",
-      dataIndex: "serviceNo",
       key: "serviceNo",
-      sorter: (a, b) => a.serviceNo.localeCompare(b.serviceNo),
+      render: (_, r) => r.employee.serviceNo,
+      sorter: (a, b) => a.employee.serviceNo.localeCompare(b.employee.serviceNo),
     },
     {
       title: "Name",
-      dataIndex: "name",
       key: "name",
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: (a, b) => a.employee.name.localeCompare(b.employee.name),
       render: (_, r) => (
         <div className="min-w-40">
-          <p className="font-medium text-zinc-900">{r.name}</p>
-          <p className="text-xs text-zinc-500">{r.designation}</p>
+          <p className="font-medium text-zinc-900">{r.employee.name}</p>
+          <p className="text-xs text-zinc-500">{typeName(r.employee.employeeType) ?? "No employee type"}</p>
         </div>
       ),
+    },
+    {
+      title: "Status",
+      key: "status",
+      filters: [
+        { text: "Not added", value: "NONE" },
+        { text: "Draft", value: "DRAFT" },
+        { text: "Completed", value: "COMPLETED" },
+      ],
+      onFilter: (value, r) => (r.salary?.status ?? "NONE") === value,
+      render: (_, r) =>
+        r.salary ? (
+          <SalaryStatusTag status={r.salary.status} />
+        ) : (
+          <Tag color="orange" variant="filled">
+            Not added
+          </Tag>
+        ),
     },
     {
       title: "Final Salary",
       key: "netSalary",
       align: "right",
-      sorter: (a, b) => (a.netSalary ?? -1) - (b.netSalary ?? -1),
+      sorter: (a, b) => (a.salary?.netSalary ?? -1) - (b.salary?.netSalary ?? -1),
       render: (_, r) =>
-        r.netSalary === null ? (
-          <Tag color="orange" variant="filled">
-            Not added
-          </Tag>
+        r.salary ? (
+          <span className="font-semibold tabular-nums text-zinc-900">{formatLKR(r.salary.netSalary)}</span>
         ) : (
-          <span className="font-semibold tabular-nums text-zinc-900">{formatLKR(r.netSalary)}</span>
+          <span className="text-zinc-400">-</span>
         ),
     },
     {
@@ -159,34 +205,41 @@ export const SalariesFeature = () => {
       fixed: "right",
       align: "center",
       render: (_, r) => {
-        const formLabel = r.record ? "Edit salary" : "Add salary details";
+        const blocked = editBlockedReason(r);
+        const formLabel = r.salary
+          ? r.salary.status === "COMPLETED"
+            ? "Override completed salary"
+            : "Edit salary"
+          : "Add salary details";
         const needsRecord = "Add salary details first";
         return (
           <div className="flex items-center justify-center gap-1">
-            <Tooltip title={rate ? formLabel : "Set BASIC_SALARY in System Configs first"}>
-              <Button
-                type="text"
-                icon={r.record ? <EditOutlined /> : <PlusOutlined className="!text-brand" />}
-                aria-label={formLabel}
-                disabled={!rate}
-                onClick={() => open("form", r)}
-              />
-            </Tooltip>
-            <Tooltip title={r.record ? "View salary" : needsRecord}>
+            {canSave ? (
+              <Tooltip title={blocked ?? formLabel}>
+                <Button
+                  type="text"
+                  icon={r.salary ? <EditOutlined /> : <PlusOutlined className="!text-brand" />}
+                  aria-label={formLabel}
+                  disabled={!!blocked}
+                  onClick={() => open("form", r)}
+                />
+              </Tooltip>
+            ) : null}
+            <Tooltip title={r.salary ? "View salary" : needsRecord}>
               <Button
                 type="text"
                 icon={<EyeOutlined />}
                 aria-label="View salary"
-                disabled={!r.record}
+                disabled={!r.salary}
                 onClick={() => open("view", r)}
               />
             </Tooltip>
-            <Tooltip title={r.record ? "Pay sheet" : needsRecord}>
+            <Tooltip title={r.salary ? "Pay sheet" : needsRecord}>
               <Button
                 type="text"
                 icon={<FileTextOutlined />}
                 aria-label="Pay sheet"
-                disabled={!r.record}
+                disabled={!r.salary}
                 onClick={() => open("paysheet", r)}
               />
             </Tooltip>
@@ -196,13 +249,13 @@ export const SalariesFeature = () => {
     },
   ];
 
-  const selectedStats = branchStats.find((s) => s.branch.id === branchId);
+  const branch = selected?.branch ?? null;
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Cleaning Staff Salary"
-        description="Pick a branch, then add, review and print each cleaner's salary for the month."
+        description="Pick a branch, then add, review and print each employee's salary for the month."
         actions={
           <DatePicker
             picker="month"
@@ -216,92 +269,117 @@ export const SalariesFeature = () => {
         }
       />
 
-      <Alert
-        type="info"
-        showIcon
-        title="Preview with sample data"
-        description="Salary isn't connected to the backend yet. Changes are kept only until you reload the page."
-      />
-
-      {rateLoading ? (
+      {settingsQuery.isLoading ? (
         <Spin size="small" />
-      ) : rate ? (
-        <p className="text-sm text-zinc-600">
-          Basic salary per day: <span className="font-semibold text-zinc-900">{formatLKR(rate)}</span>{" "}
-          <span className="text-zinc-400">(from System Configs · BASIC_SALARY)</span>
-        </p>
-      ) : (
+      ) : settingsQuery.isError ? (
+        <QueryError
+          title="Could not load the salary settings."
+          error={settingsQuery.error}
+          onRetry={() => settingsQuery.refetch()}
+        />
+      ) : settings && settings.problems.length > 0 ? (
         <Alert
           type="warning"
           showIcon
-          title="Basic salary is not set"
+          title="Salary settings need attention"
           description={
             <>
-              {rateError ? "Could not load System Configs. " : null}
-              Add a NUMBER config with key <code>BASIC_SALARY</code> in{" "}
-              <Link href={ROUTES.SYSTEM_CONFIGS}>System Configs</Link> to enter salaries.{" "}
-              <a onClick={() => refetchRate()}>Retry</a>
+              <ul className="list-disc pl-5">
+                {settings.problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+              {canSeeConfigs ? (
+                <Link href={ROUTES.SYSTEM_CONFIGS}>Open System Configs</Link>
+              ) : (
+                "Ask an administrator to update System Configs."
+              )}
             </>
           }
         />
+      ) : settings ? (
+        <p className="text-sm text-zinc-600">
+          Basic salary per day:{" "}
+          {settings.employeeTypes.map((t, i) => (
+            <span key={t.code}>
+              {i > 0 ? " · " : null}
+              {t.name}{" "}
+              <span className="font-semibold text-zinc-900">
+                {t.basicSalary === null ? "not set" : formatLKR(t.basicSalary)}
+              </span>
+            </span>
+          ))}{" "}
+          <span className="text-zinc-400">(from System Configs · EMPLOYEE_TYPES)</span>
+        </p>
+      ) : null}
+
+      {summaryQuery.isError ? (
+        <QueryError title="Could not load branches." error={summaryQuery.error} onRetry={() => summaryQuery.refetch()} />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {summaryQuery.isLoading ? <Spin /> : null}
+          {summaries.map(({ branch: b, employees, completed, drafts, totalNet }) => {
+            const isSelected = b.id === branchId;
+            const pct = employees ? Math.round((completed / employees) * 100) : 0;
+            return (
+              <button
+                type="button"
+                key={b.id}
+                onClick={() => {
+                  setBranchId(b.id);
+                  setSearch("");
+                }}
+                aria-pressed={isSelected}
+                className={[
+                  "relative cursor-pointer rounded-2xl border bg-white p-5 text-left transition-all",
+                  isSelected
+                    ? "border-brand ring-2 ring-brand/15"
+                    : "border-zinc-200 hover:border-zinc-300 hover:shadow-sm",
+                ].join(" ")}
+              >
+                {isSelected ? <CheckCircleFilled className="absolute right-4 top-4 !text-brand" /> : null}
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-red-50 text-brand">
+                  <ApartmentOutlined style={{ fontSize: 18 }} />
+                </span>
+                <p className="mt-4 font-display font-semibold text-zinc-900">{b.name}</p>
+                <p className="text-xs text-zinc-500">{b.city}</p>
+                <div className="mt-4 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="text-[0.6875rem] text-zinc-400">Payroll · {period.format("MMM")}</p>
+                    <p className="font-semibold tabular-nums text-zinc-900">{formatLKR(totalNet)}</p>
+                  </div>
+                  <p className="text-right text-xs text-zinc-500">
+                    {completed}/{employees} completed
+                    {drafts ? <span className="block text-blue-600">{drafts} draft</span> : null}
+                  </p>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                  <div
+                    className={`h-full rounded-full ${pct === 100 ? "bg-emerald-500" : "bg-brand"}`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {branchStats.map(({ branch: b, employees, completed, total }) => {
-          const selected = b.id === branchId;
-          const pct = employees ? Math.round((completed / employees) * 100) : 0;
-          return (
-            <button
-              type="button"
-              key={b.id}
-              onClick={() => {
-                setBranchId(b.id);
-                setSearch("");
-              }}
-              aria-pressed={selected}
-              className={[
-                "relative cursor-pointer rounded-2xl border bg-white p-5 text-left transition-all",
-                selected
-                  ? "border-brand ring-2 ring-brand/15"
-                  : "border-zinc-200 hover:border-zinc-300 hover:shadow-sm",
-              ].join(" ")}
-            >
-              {selected ? <CheckCircleFilled className="absolute right-4 top-4 !text-brand" /> : null}
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-red-50 text-brand">
-                <ApartmentOutlined style={{ fontSize: 18 }} />
-              </span>
-              <p className="mt-4 font-display font-semibold text-zinc-900">{b.name}</p>
-              <p className="text-xs text-zinc-500">{b.city}</p>
-              <div className="mt-4 flex items-end justify-between gap-2">
-                <div>
-                  <p className="text-[0.6875rem] text-zinc-400">Payroll · {period.format("MMM")}</p>
-                  <p className="font-semibold tabular-nums text-zinc-900">{formatLKR(total)}</p>
-                </div>
-                <p className="text-xs text-zinc-500">
-                  {completed}/{employees} done
-                </p>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                <div
-                  className={`h-full rounded-full ${pct === 100 ? "bg-emerald-500" : "bg-brand"}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {branch ? (
+      {branch && selected ? (
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Button type="text" icon={<ArrowLeftOutlined />} aria-label="Back to branches" onClick={() => setBranchId(null)} />
+              <Button
+                type="text"
+                icon={<ArrowLeftOutlined />}
+                aria-label="Back to branches"
+                onClick={() => setBranchId(null)}
+              />
               <div>
                 <p className="font-display text-lg font-semibold text-zinc-900">{branch.name}</p>
                 <p className="text-xs text-zinc-500">
-                  {periodLabel} · {selectedStats?.completed}/{selectedStats?.employees} salaries added · Total{" "}
-                  {formatLKR(selectedStats?.total ?? 0)}
+                  {periodLabel} · {selected.completed}/{selected.employees} completed
+                  {selected.drafts ? `, ${selected.drafts} draft` : ""} · Total {formatLKR(selected.totalNet)}
                 </p>
               </div>
             </div>
@@ -316,14 +394,23 @@ export const SalariesFeature = () => {
           </div>
 
           <div className="mt-5">
-            <Table<Row>
-              columns={columns}
-              dataSource={rows}
-              rowKey="id"
-              scroll={{ x: "max-content" }}
-              locale={{ emptyText: q ? "No employees match your search." : "No employees in this branch." }}
-              pagination={{ pageSize: 10, showSizeChanger: true, showTotal: showTotal("employees"), hideOnSinglePage: false }}
-            />
+            {rowsQuery.isError ? (
+              <QueryError
+                title="Could not load salaries."
+                error={rowsQuery.error}
+                onRetry={() => rowsQuery.refetch()}
+              />
+            ) : (
+              <Table<SalaryRow>
+                columns={columns}
+                dataSource={rows}
+                rowKey={(r) => r.employee.id}
+                loading={rowsQuery.isFetching}
+                scroll={{ x: "max-content" }}
+                locale={{ emptyText: q ? "No employees match your search." : "No employees in this branch." }}
+                pagination={{ pageSize: 10, showSizeChanger: true, showTotal: showTotal("employees") }}
+              />
+            )}
           </div>
         </Panel>
       ) : (
@@ -333,29 +420,37 @@ export const SalariesFeature = () => {
         </Panel>
       )}
 
-      <SalaryFormModal
-        open={modal === "form"}
-        employee={active}
-        record={active?.record ?? null}
-        dailyRate={dailyRate}
-        periodLabel={periodLabel}
-        onClose={close}
-        onSubmit={save}
-      />
+      {activeBasis && typeof activeBasis !== "string" ? (
+        <SalaryFormModal
+          open={modal === "form"}
+          employee={active?.employee ?? null}
+          employeeTypeName={typeName(active?.salary?.employeeType ?? active?.employee.employeeType)}
+          record={active?.salary ?? null}
+          dailyRate={activeBasis.dailyRate}
+          rules={activeBasis.rules}
+          periodLabel={periodLabel}
+          onClose={close}
+          onSubmit={(values, status) => saveMutation.mutate({ values, status })}
+          submitting={saveMutation.isPending}
+        />
+      ) : null}
       <SalaryViewModal
         open={modal === "view"}
-        employee={active}
+        employee={active?.employee ?? null}
         branch={branch}
-        record={active?.record ?? null}
+        record={active?.salary ?? null}
+        employeeTypeName={typeName(active?.salary?.employeeType)}
         periodLabel={periodLabel}
         onClose={close}
         onEdit={() => setModal("form")}
+        editDisabledReason={active ? editBlockedReason(active) : null}
       />
       <PaySheetModal
         open={modal === "paysheet"}
-        employee={active}
+        employee={active?.employee ?? null}
         branch={branch}
-        record={active?.record ?? null}
+        record={active?.salary ?? null}
+        employeeTypeName={typeName(active?.salary?.employeeType)}
         periodLabel={periodLabel}
         onClose={close}
       />

@@ -3,12 +3,13 @@
 import { Alert, Button, DatePicker, Drawer, Form, Input, Segmented, Select } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 
 import ROUTES from "@/constants/routes";
 import type { Employee, EmployeeInput } from "@/lib/api/employees";
 import { GENDER_OPTIONS, MOBILE_PATTERN, NIC_PATTERN, type Gender } from "@/lib/domain";
 import { useBranchOptions } from "@/lib/hooks/use-branches";
+import { useEmployeeTypeOptions } from "@/lib/hooks/use-employee-types";
 
 type EmployeeFormValues = {
   name: string;
@@ -16,6 +17,7 @@ type EmployeeFormValues = {
   serviceNo: string;
   nic: string;
   gender: Gender;
+  employeeType?: string;
   appointDate: Dayjs;
   branchId: string;
   mobileNumber?: string;
@@ -41,6 +43,7 @@ const toFormValues = (employee: Employee | null, defaultBranchId?: string): Part
         serviceNo: employee.serviceNo,
         nic: employee.nic,
         gender: employee.gender,
+        employeeType: employee.employeeType ?? undefined,
         // Stored at UTC midnight: parse the calendar part only so the picker
         // shows the same day in every timezone.
         appointDate: dayjs(employee.appointDate.slice(0, 10)),
@@ -56,6 +59,7 @@ const toInput = (values: EmployeeFormValues): EmployeeInput => ({
   serviceNo: values.serviceNo.trim(),
   nic: values.nic.trim().toUpperCase(),
   gender: values.gender,
+  employeeType: values.employeeType ?? "",
   appointDate: values.appointDate.format("YYYY-MM-DD"),
   branchId: values.branchId,
   // Empty string clears the column on the backend.
@@ -75,6 +79,20 @@ export const EmployeeDrawer = ({
   const isEdit = employee !== null;
   const { options: branchOptions, isLoading: branchesLoading } = useBranchOptions({ enabled: open });
   const noBranches = !branchesLoading && branchOptions.length === 0;
+  const {
+    options: configuredTypeOptions,
+    isLoading: typesLoading,
+    isError: typesError,
+  } = useEmployeeTypeOptions({ enabled: open });
+  const noTypes = !typesLoading && !typesError && configuredTypeOptions.length === 0;
+
+  // Keep an employee's current type selectable even if it has since been
+  // removed from the configured list, so editing other fields doesn't fail.
+  const typeOptions = useMemo(() => {
+    const current = employee?.employeeType;
+    if (!current || configuredTypeOptions.some((o) => o.value === current)) return configuredTypeOptions;
+    return [...configuredTypeOptions, { label: `${current} (no longer listed)`, value: current }];
+  }, [configuredTypeOptions, employee]);
 
   useEffect(() => {
     if (!open) return;
@@ -92,7 +110,7 @@ export const EmployeeDrawer = ({
       footer={
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="primary" loading={submitting} disabled={noBranches} onClick={form.submit}>
+          <Button type="primary" loading={submitting} disabled={noBranches || noTypes} onClick={form.submit}>
             {isEdit ? "Save changes" : "Add employee"}
           </Button>
         </div>
@@ -107,6 +125,21 @@ export const EmployeeDrawer = ({
           description={
             <>
               Every employee belongs to a branch. <Link href={ROUTES.BRANCHES}>Add a branch</Link> first.
+            </>
+          }
+        />
+      ) : null}
+
+      {noTypes ? (
+        <Alert
+          className="!mb-5"
+          type="warning"
+          showIcon
+          title="No employee types yet"
+          description={
+            <>
+              Add the employee types to the <code>EMPLOYEE_TYPES</code> setting in{" "}
+              <Link href={ROUTES.SYSTEM_CONFIGS}>System configs</Link> first.
             </>
           }
         />
@@ -171,6 +204,20 @@ export const EmployeeDrawer = ({
 
         <Form.Item name="gender" label="Gender" rules={[{ required: true, message: "Gender is required." }]}>
           <Segmented block options={GENDER_OPTIONS} />
+        </Form.Item>
+
+        <Form.Item
+          name="employeeType"
+          label="Employee type"
+          rules={[{ required: true, message: "Employee type is required." }]}
+        >
+          <Select
+            showSearch={{ optionFilterProp: "label" }}
+            placeholder="Select an employee type"
+            options={typeOptions}
+            loading={typesLoading}
+            notFoundContent={typesError ? "Could not load employee types." : undefined}
+          />
         </Form.Item>
 
         <Form.Item name="branchId" label="Branch" rules={[{ required: true, message: "Branch is required." }]}>

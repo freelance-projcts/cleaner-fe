@@ -24,6 +24,9 @@ export const PERMISSIONS = {
   BRANCHES_UPDATE: "branches.update",
   BRANCHES_DELETE: "branches.delete",
 
+  SALARIES_VIEW: "salaries.view",
+  SALARIES_SAVE: "salaries.save",
+
   SYSTEM_CONFIGS_VIEW: "system_configs.view",
   SYSTEM_CONFIGS_CREATE: "system_configs.create",
   SYSTEM_CONFIGS_UPDATE: "system_configs.update",
@@ -38,5 +41,6 @@ export const MODULE_LABELS: Record<string, string> = {
   roles: "Roles & Permissions",
   employees: "Employees",
   branches: "Branches",
+  salaries: "Salaries",
   system_configs: "System Configs",
 };

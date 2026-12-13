@@ -21,6 +21,7 @@ import {
 import { GENDER_LABELS, GENDER_OPTIONS, type Gender } from "@/lib/domain";
 import { errorMessage, formatDay, showTotal } from "@/lib/format";
 import { useBranchOptions } from "@/lib/hooks/use-branches";
+import { useEmployeeTypeOptions } from "@/lib/hooks/use-employee-types";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import { QUERY_KEYS } from "@/lib/query-keys";
@@ -46,6 +47,7 @@ export const EmployeesFeature = ({ initialBranchId }: EmployeesFeatureProps) => 
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
   const [branchId, setBranchId] = useState<string | undefined>(initialBranchId);
   const [gender, setGender] = useState<Gender | undefined>();
+  const [employeeType, setEmployeeType] = useState<string | undefined>();
   const [sort, setSort] = useState<Sort>({ field: "name", order: "asc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -53,11 +55,13 @@ export const EmployeesFeature = ({ initialBranchId }: EmployeesFeatureProps) => 
   const [editing, setEditing] = useState<Employee | null>(null);
 
   const { options: branchOptions, isLoading: branchesLoading } = useBranchOptions();
+  const { options: typeOptions, isLoading: typesLoading, nameFor: typeName } = useEmployeeTypeOptions();
 
   const query = {
     search: debouncedSearch,
     branchId,
     gender,
+    employeeType,
     sortBy: sort.field,
     sortOrder: sort.order,
     page,
@@ -153,6 +157,13 @@ export const EmployeesFeature = ({ initialBranchId }: EmployeesFeatureProps) => 
           <p className="text-xs text-zinc-500">{record.branch.city}</p>
         </div>
       ),
+    },
+    {
+      title: "Type",
+      dataIndex: "employeeType",
+      key: "employeeType",
+      render: (value: string | null) =>
+        value ? <Tag variant="filled">{typeName(value)}</Tag> : <span className="text-zinc-400">-</span>,
     },
     {
       title: "Gender",
@@ -277,6 +288,18 @@ export const EmployeesFeature = ({ initialBranchId }: EmployeesFeatureProps) => 
             }}
             className="w-full sm:!w-40"
           />
+          <Select
+            allowClear
+            placeholder="Any type"
+            options={typeOptions}
+            loading={typesLoading}
+            value={employeeType}
+            onChange={(value?: string) => {
+              setEmployeeType(value);
+              setPage(1);
+            }}
+            className="w-full sm:!w-44"
+          />
         </div>
 
         <div className="mt-5">
@@ -296,7 +319,7 @@ export const EmployeesFeature = ({ initialBranchId }: EmployeesFeatureProps) => 
               onChange={onTableChange}
               locale={{
                 emptyText:
-                  debouncedSearch || branchId || gender
+                  debouncedSearch || branchId || gender || employeeType
                     ? "No employees match these filters."
                     : canCreate
                       ? "No employees yet. Use Add employee to register the first one."

@@ -1,7 +1,7 @@
 "use client";
 
-import { Alert, Button, Form, InputNumber, Modal, Segmented } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Form, InputNumber, Modal } from "antd";
+import { useEffect, useRef } from "react";
 
 import type { Salary, SalaryEmployee, SalaryStatus } from "@/lib/api/salaries";
 import {
@@ -14,12 +14,10 @@ import {
   type SalaryRules,
 } from "@/lib/salary";
 
+import { type Lang, localizePeriod, SalaryLangToggle, useSalaryLang } from "./salary-lang";
+
 const moneyFormatter = (v: number | string | undefined) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const moneyParser = (v: string | undefined) => Number((v ?? "").replace(/,/g, "")) as unknown as 0;
-
-type Lang = "en" | "si";
-
-const LANG_STORAGE_KEY = "salary-form-lang";
 
 /** Strings for this modal only (English / Sinhala). */
 const TEXT = {
@@ -155,14 +153,6 @@ const TEXT = {
   },
 } satisfies Record<Lang, Record<string, string>>;
 
-const readStoredLang = (): Lang => {
-  try {
-    return window.localStorage.getItem(LANG_STORAGE_KEY) === "si" ? "si" : "en";
-  } catch {
-    return "en";
-  }
-};
-
 type SalaryFormModalProps = {
   open: boolean;
   employee: SalaryEmployee | null;
@@ -199,8 +189,8 @@ export const SalaryFormModal = ({
   /** Which footer button submitted the form. */
   const submitStatus = useRef<SalaryStatus>("DRAFT");
   const isOverride = record?.status === "COMPLETED";
-  // Starts from the last language chosen in this modal (the modal is closed on first render, so no hydration mismatch).
-  const [lang, setLang] = useState<Lang>(readStoredLang);
+  // Shared with the salary details and pay sheet, and remembered across visits.
+  const [lang, changeLang] = useSalaryLang();
   const t = TEXT[lang];
   const isEdit = record !== null;
   const workedDays = Form.useWatch("workedDays", form) ?? 0;
@@ -223,15 +213,6 @@ export const SalaryFormModal = ({
   const ot1Hours = Form.useWatch("ot1Hours", form) ?? 0;
   const ot2Hours = Form.useWatch("ot2Hours", form) ?? 0;
   const s = calculateSalary(dailyRate, rules, { workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction, ot1Hours, ot2Hours });
-
-  const changeLang = (next: Lang) => {
-    setLang(next);
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, next);
-    } catch {
-      // Storage unavailable: the choice just won't be remembered.
-    }
-  };
 
   useEffect(() => {
     if (!open) return;
@@ -285,19 +266,11 @@ export const SalaryFormModal = ({
             <p>{isEdit ? t.editTitle : t.addTitle}</p>
             {employee ? (
               <p className="text-xs font-normal text-zinc-500">
-                {employee.name} · {employee.epfNo} · {periodLabel}
+                {employee.name} · {employee.epfNo} · {localizePeriod(periodLabel, lang)}
               </p>
             ) : null}
           </div>
-          <Segmented<Lang>
-            size="small"
-            value={lang}
-            onChange={changeLang}
-            options={[
-              { label: "English", value: "en" },
-              { label: "සිංහල", value: "si" },
-            ]}
-          />
+          <SalaryLangToggle value={lang} onChange={changeLang} />
         </div>
       }
       open={open}

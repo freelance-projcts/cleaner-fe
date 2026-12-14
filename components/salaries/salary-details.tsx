@@ -1,23 +1,152 @@
 "use client";
 
-import { EditOutlined, PrinterOutlined } from "@ant-design/icons";
-import { Button, Descriptions, Modal, Tag, Tooltip } from "antd";
+import { DownloadOutlined, EditOutlined, PrinterOutlined } from "@ant-design/icons";
+import { App, Button, Descriptions, Modal, Tag, Tooltip } from "antd";
+import { useRef, useState } from "react";
 
 import { COMPANY } from "@/constants/company";
 import type { Salary, SalaryEmployee } from "@/lib/api/salaries";
 import { formatDateTime } from "@/lib/format";
 import { calculateSalary, fmtNum, fmtPct, formatLKR } from "@/lib/salary";
 
+import { type Lang, localizePeriod, SalaryLangToggle, useSalaryLang } from "./salary-lang";
+
 type SalaryBranch = { id: string; name: string; city: string };
 
-export const SalaryStatusTag = ({ status }: { status: Salary["status"] }) =>
+/** Strings for the salary details and pay sheet (English / Sinhala). */
+const TEXT = {
+  en: {
+    salaryDetails: "Salary details",
+    paySheet: "Pay sheet",
+    close: "Close",
+    edit: "Edit",
+    print: "Print",
+    download: "Download PDF",
+    downloadFailed: "Could not download the pay sheet. Please try again.",
+    completed: "Completed",
+    draft: "Draft",
+    draftNotFinal: "Draft - not final",
+    name: "Name",
+    employee: "Employee",
+    employeeType: "Employee type",
+    epfNo: "EPF No",
+    serviceNo: "Service No",
+    branch: "Branch",
+    period: "Period",
+    status: "Status",
+    lastUpdated: "Last updated",
+    completedAt: "Completed",
+    atBy: "{date} by {name}",
+    days: "days",
+    hours: "hours",
+    basic: "basic",
+    fixedAmount: "Fixed amount",
+    workedDays: "Worked days",
+    poyaDays: "Worked poya days",
+    extraPoyaDays: "Extra poya days",
+    sundayDays: "Worked Sundays",
+    mercantileDays: "Worked mercantile holidays",
+    companyHolidayDays: "Company holidays",
+    nightShiftDays: "Night shift days",
+    grossSalary: "Gross salary",
+    epfDeduction: "EPF deduction",
+    epfDetail: "{pct} of gross salary",
+    afterEpf: "Salary after EPF",
+    leaveDays: "Worked leave days",
+    deepCleaningDays: "Deep cleaning days",
+    ot1: "OT1",
+    ot2: "OT2",
+    incentive: "Incentive",
+    allowance: "Allowance",
+    arrears: "Arrears",
+    bypart: "Bypart",
+    totalEarnings: "Total earnings",
+    welfare: "Welfare",
+    advance: "Advance",
+    shanthaStores: "Shantha Stores",
+    singer: "Singer",
+    netSalary: "Net salary",
+    companyContributions: "Company contributions (not added to salary)",
+    employerEpf: "Employer EPF {pct} of gross ({amount})",
+    employerEtf: "Employer ETF {pct} of gross ({amount})",
+    preparedBy: "Prepared by",
+    employeeSignature: "Employee signature",
+    generated: "Generated {date} · Computer-generated pay sheet",
+  },
+  si: {
+    salaryDetails: "වැටුප් විස්තර",
+    paySheet: "වැටුප් පත්‍රිකාව",
+    close: "වසන්න",
+    edit: "සංස්කරණය කරන්න",
+    print: "මුද්‍රණය කරන්න",
+    download: "PDF බාගන්න",
+    downloadFailed: "වැටුප් පත්‍රිකාව බාගත කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
+    completed: "සම්පූර්ණයි",
+    draft: "කෙටුම්පත",
+    draftNotFinal: "කෙටුම්පත - අවසාන නොවේ",
+    name: "නම",
+    employee: "සේවකයා",
+    employeeType: "සේවක වර්ගය",
+    epfNo: "EPF අංකය",
+    serviceNo: "සේවා අංකය",
+    branch: "ශාඛාව",
+    period: "කාලය",
+    status: "තත්ත්වය",
+    lastUpdated: "අවසන් යාවත්කාලීනය",
+    completedAt: "සම්පූර්ණ කළේ",
+    atBy: "{date} - {name} විසින්",
+    days: "දින",
+    hours: "පැය",
+    basic: "මූලික",
+    fixedAmount: "ස්ථාවර මුදල",
+    workedDays: "වැඩ කළ දින",
+    poyaDays: "වැඩ කළ පෝය දින",
+    extraPoyaDays: "අමතර පෝය දින",
+    sundayDays: "වැඩ කළ ඉරිදා දින",
+    mercantileDays: "වැඩ කළ වෙළඳ නිවාඩු දින",
+    companyHolidayDays: "සමාගම් නිවාඩු දින",
+    nightShiftDays: "රාත්‍රී සේවා දින",
+    grossSalary: "දළ වැටුප",
+    epfDeduction: "EPF අඩු කිරීම",
+    epfDetail: "දළ වැටුපෙන් {pct}",
+    afterEpf: "EPF න් පසු වැටුප",
+    leaveDays: "වැඩ කළ නිවාඩු දින",
+    deepCleaningDays: "ගැඹුරු පිරිසිදු කිරීමේ දින",
+    ot1: "අතිකාල1",
+    ot2: "අතිකාල2",
+    incentive: "දිරි දීමනාව",
+    allowance: "දීමනාව",
+    arrears: "හිඟ මුදල්",
+    bypart: "බයිපාට්",
+    totalEarnings: "මුළු ඉපැයීම්",
+    welfare: "සුභසාධන",
+    advance: "අත්තිකාරම්",
+    shanthaStores: "ශාන්ත ස්ටෝර්ස්",
+    singer: "සිංගර්",
+    netSalary: "ශුද්ධ වැටුප",
+    companyContributions: "සමාගම් දායකත්වය (වැටුපට එකතු නොවේ)",
+    employerEpf: "සේවා යෝජක EPF දළ වැටුපෙන් {pct} ({amount})",
+    employerEtf: "සේවා යෝජක ETF දළ වැටුපෙන් {pct} ({amount})",
+    preparedBy: "සකස් කළේ",
+    employeeSignature: "සේවකයාගේ අත්සන",
+    generated: "ජනනය කළේ {date} · පරිගණකයෙන් ජනනය කළ වැටුප් පත්‍රිකාව",
+  },
+} satisfies Record<Lang, Record<string, string>>;
+
+type Text = (typeof TEXT)[Lang];
+
+/** Fills {key} placeholders in a translated string. */
+const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
+
+export const SalaryStatusTag = ({ status, lang = "en" }: { status: Salary["status"]; lang?: Lang }) =>
   status === "COMPLETED" ? (
     <Tag color="green" variant="filled">
-      Completed
+      {TEXT[lang].completed}
     </Tag>
   ) : (
     <Tag color="blue" variant="filled">
-      Draft
+      {TEXT[lang].draft}
     </Tag>
   );
 
@@ -32,124 +161,135 @@ const Line = ({ label, detail, value }: { label: string; detail: string; value: 
 );
 
 /** Recalculated from the salary's own snapshot (rate + rules), so it always matches what was saved. */
-const Breakdown = ({ record }: { record: Salary }) => {
+const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
   const r = record.rules;
   const s = calculateSalary(record.dailyRate, r, record);
+  const days = (n: number, rate: number, how: string) => `${n} ${t.days} × ${formatLKR(rate)} (${how})`;
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-200">
       <div className="divide-y divide-zinc-100">
         <Line
-          label="Worked days"
-          detail={`${record.workedDays} days × ${formatLKR(record.dailyRate)}`}
+          label={t.workedDays}
+          detail={`${record.workedDays} ${t.days} × ${formatLKR(record.dailyRate)}`}
           value={s.normalPay}
         />
         <Line
-          label="Worked poya days"
-          detail={`${record.poyaDays} days × ${formatLKR(s.poyaRate)} (basic × ${fmtNum(r.poyaDayMultiplier)})`}
+          label={t.poyaDays}
+          detail={days(record.poyaDays, s.poyaRate, `${t.basic} × ${fmtNum(r.poyaDayMultiplier)}`)}
           value={s.poyaPay}
         />
         <Line
-          label="Extra poya days"
-          detail={`${record.extraPoyaDays} days × ${formatLKR(s.extraPoyaRate)} (basic × ${fmtNum(r.extraPoyaDayMultiplier)})`}
+          label={t.extraPoyaDays}
+          detail={days(record.extraPoyaDays, s.extraPoyaRate, `${t.basic} × ${fmtNum(r.extraPoyaDayMultiplier)}`)}
           value={s.extraPoyaPay}
         />
         <Line
-          label="Worked Sundays"
-          detail={`${record.sundayDays} days × ${formatLKR(s.sundayRate)} (basic × ${fmtNum(r.sundayMultiplier)})`}
+          label={t.sundayDays}
+          detail={days(record.sundayDays, s.sundayRate, `${t.basic} × ${fmtNum(r.sundayMultiplier)}`)}
           value={s.sundayPay}
         />
         <Line
-          label="Worked mercantile holidays"
-          detail={`${record.mercantileDays} days × ${formatLKR(s.mercantileRate)} (basic × ${fmtNum(r.mercantileDayMultiplier)})`}
+          label={t.mercantileDays}
+          detail={days(record.mercantileDays, s.mercantileRate, `${t.basic} × ${fmtNum(r.mercantileDayMultiplier)}`)}
           value={s.mercantilePay}
         />
         <Line
-          label="Company holidays"
-          detail={`${record.companyHolidayDays} days × ${formatLKR(s.companyHolidayRate)} (basic × ${fmtNum(r.companyHolidayMultiplier)})`}
+          label={t.companyHolidayDays}
+          detail={days(
+            record.companyHolidayDays,
+            s.companyHolidayRate,
+            `${t.basic} × ${fmtNum(r.companyHolidayMultiplier)}`,
+          )}
           value={s.companyHolidayPay}
         />
         <Line
-          label="Night shift days"
-          detail={`${record.nightShiftDays} days × ${formatLKR(s.nightShiftRate)} (basic ÷ ${fmtNum(r.nightShiftDivisor)})`}
+          label={t.nightShiftDays}
+          detail={days(record.nightShiftDays, s.nightShiftRate, `${t.basic} ÷ ${fmtNum(r.nightShiftDivisor)}`)}
           value={s.nightShiftPay}
         />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
-          <span>Gross salary</span>
+          <span>{t.grossSalary}</span>
           <span className="tabular-nums">{formatLKR(s.dayPay)}</span>
         </div>
         <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
           <span className="text-zinc-600">
-            EPF deduction
-            <span className="block text-xs text-zinc-400">{fmtPct(r.epfEmployeeRate)} of gross salary</span>
+            {t.epfDeduction}
+            <span className="block text-xs text-zinc-400">{fill(t.epfDetail, { pct: fmtPct(r.epfEmployeeRate) })}</span>
           </span>
           <span className="self-center tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
         </div>
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
-          <span>Salary after EPF</span>
+          <span>{t.afterEpf}</span>
           <span className="tabular-nums">{formatLKR(s.afterEpf)}</span>
         </div>
         <Line
-          label="Worked leave days"
-          detail={`${record.leaveDays} days × ${formatLKR(s.leaveRate)} (basic × ${fmtNum(r.leaveDayMultiplier)})`}
+          label={t.leaveDays}
+          detail={days(record.leaveDays, s.leaveRate, `${t.basic} × ${fmtNum(r.leaveDayMultiplier)}`)}
           value={s.leavePay}
         />
         <Line
-          label="Deep cleaning days"
-          detail={`${record.deepCleaningDays} days × ${formatLKR(s.deepCleaningRate)} (basic × ${fmtNum(r.deepCleaningMultiplier)})`}
+          label={t.deepCleaningDays}
+          detail={days(record.deepCleaningDays, s.deepCleaningRate, `${t.basic} × ${fmtNum(r.deepCleaningMultiplier)}`)}
           value={s.deepCleaningPay}
         />
         <Line
-          label="OT1"
-          detail={`${record.ot1Hours} hours × ${formatLKR(s.ot1Rate)} (basic ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot1Multiplier)})`}
+          label={t.ot1}
+          detail={`${record.ot1Hours} ${t.hours} × ${formatLKR(s.ot1Rate)} (${t.basic} ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot1Multiplier)})`}
           value={s.ot1Pay}
         />
         <Line
-          label="OT2"
-          detail={`${record.ot2Hours} hours × ${formatLKR(s.ot2Rate)} (basic ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot2Multiplier)})`}
+          label={t.ot2}
+          detail={`${record.ot2Hours} ${t.hours} × ${formatLKR(s.ot2Rate)} (${t.basic} ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot2Multiplier)})`}
           value={s.ot2Pay}
         />
-        <Line label="Incentive" detail="Fixed amount" value={record.incentive} />
-        <Line label="Allowance" detail="Fixed amount" value={record.allowance} />
-        <Line label="Arrears" detail="Fixed amount" value={record.arrears} />
-        <Line label="Bypart" detail="Fixed amount" value={record.bypart} />
+        <Line label={t.incentive} detail={t.fixedAmount} value={record.incentive} />
+        <Line label={t.allowance} detail={t.fixedAmount} value={record.allowance} />
+        <Line label={t.arrears} detail={t.fixedAmount} value={record.arrears} />
+        <Line label={t.bypart} detail={t.fixedAmount} value={record.bypart} />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
-          <span>Total earnings</span>
+          <span>{t.totalEarnings}</span>
           <span className="tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
         </div>
         {(
           [
-            ["Welfare", record.welfareDeduction],
-            ["Advance", record.advanceDeduction],
-            ["Shantha Stores", record.shanthaStoresDeduction],
-            ["Singer", record.singerDeduction],
+            ["welfare", t.welfare, record.welfareDeduction],
+            ["advance", t.advance, record.advanceDeduction],
+            ["shantha", t.shanthaStores, record.shanthaStoresDeduction],
+            ["singer", t.singer, record.singerDeduction],
           ] as const
-        ).map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
+        ).map(([key, label, value]) => (
+          <div key={key} className="flex justify-between gap-3 px-4 py-2.5 text-sm">
             <span className="text-zinc-600">{label}</span>
             <span className={`tabular-nums ${value ? "text-red-600" : "text-zinc-400"}`}>- {formatLKR(value)}</span>
           </div>
         ))}
       </div>
       <div className="flex items-center justify-between bg-ink px-5 py-4 text-white">
-        <span className="text-sm font-medium text-white/70">Net salary</span>
+        <span className="text-sm font-medium text-white/70">{t.netSalary}</span>
         <span className="font-display text-2xl font-bold tabular-nums">{formatLKR(s.netSalary)}</span>
       </div>
       <div className="bg-zinc-50 px-4 py-3 text-sm">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-          Company contributions (not added to salary)
-        </p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{t.companyContributions}</p>
         <div className="flex justify-between text-zinc-600">
-          <span>Employer EPF {fmtPct(r.epfEmployerRate)} of gross ({formatLKR(s.dayPay)})</span>
+          <span>{fill(t.employerEpf, { pct: fmtPct(r.epfEmployerRate), amount: formatLKR(s.dayPay) })}</span>
           <span className="tabular-nums">{formatLKR(s.epfEmployer)}</span>
         </div>
         <div className="mt-1 flex justify-between text-zinc-600">
-          <span>Employer ETF {fmtPct(r.etfEmployerRate)} of gross ({formatLKR(s.dayPay)})</span>
+          <span>{fill(t.employerEtf, { pct: fmtPct(r.etfEmployerRate), amount: formatLKR(s.dayPay) })}</span>
           <span className="tabular-nums">{formatLKR(s.etfEmployer)}</span>
         </div>
       </div>
     </div>
   );
 };
+
+/** Modal title with the English / Sinhala switch on the right. */
+const TitleWithLang = ({ title, lang, onLang }: { title: string; lang: Lang; onLang: (next: Lang) => void }) => (
+  <div className="flex items-center justify-between gap-3 pr-8">
+    <span>{title}</span>
+    <SalaryLangToggle value={lang} onChange={onLang} />
+  </div>
+);
 
 type DetailsModalProps = {
   open: boolean;
@@ -176,58 +316,78 @@ export const SalaryViewModal = ({
   onEdit: () => void;
   /** Set when the user may not edit this salary (e.g. completed and not a super admin). */
   editDisabledReason?: string | null;
-}) => (
-  <Modal
-    title="Salary details"
-    open={open}
-    onCancel={onClose}
-    width="35rem"
-    centered
-    destroyOnHidden
-    footer={
-      <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Close</Button>
-        <Tooltip title={editDisabledReason}>
-          <Button type="primary" icon={<EditOutlined />} onClick={onEdit} disabled={!!editDisabledReason}>
-            Edit
-          </Button>
-        </Tooltip>
-      </div>
-    }
-  >
-    {employee && record ? (
-      <>
-        <Descriptions
-          size="small"
-          column={{ xs: 1, sm: 2 }}
-          className="!mb-5"
-          items={[
-            { label: "Name", children: employee.name },
-            { label: "Employee type", children: employeeTypeName ?? record.employeeType },
-            { label: "EPF No", children: employee.epfNo },
-            { label: "Service No", children: employee.serviceNo },
-            { label: "Branch", children: branch?.name },
-            { label: "Period", children: periodLabel },
-            { label: "Status", children: <SalaryStatusTag status={record.status} /> },
-            {
-              label: "Last updated",
-              children: `${formatDateTime(record.updatedAt)}${record.updatedBy ? ` by ${record.updatedBy.name}` : ""}`,
-            },
-            ...(record.completedAt
-              ? [
-                  {
-                    label: "Completed",
-                    children: `${formatDateTime(record.completedAt)}${record.completedBy ? ` by ${record.completedBy.name}` : ""}`,
-                  },
-                ]
-              : []),
-          ]}
-        />
-        <Breakdown record={record} />
-      </>
-    ) : null}
-  </Modal>
-);
+}) => {
+  const [lang, setLang] = useSalaryLang();
+  const t = TEXT[lang];
+  const atBy = (iso: string, by?: { name: string } | null) =>
+    by ? fill(t.atBy, { date: formatDateTime(iso), name: by.name }) : formatDateTime(iso);
+
+  return (
+    <Modal
+      title={<TitleWithLang title={t.salaryDetails} lang={lang} onLang={setLang} />}
+      open={open}
+      onCancel={onClose}
+      width="35rem"
+      centered
+      destroyOnHidden
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{t.close}</Button>
+          <Tooltip title={editDisabledReason}>
+            <Button type="primary" icon={<EditOutlined />} onClick={onEdit} disabled={!!editDisabledReason}>
+              {t.edit}
+            </Button>
+          </Tooltip>
+        </div>
+      }
+    >
+      {employee && record ? (
+        <div lang={lang}>
+          <Descriptions
+            size="small"
+            column={{ xs: 1, sm: 2 }}
+            className="!mb-5"
+            items={[
+              { label: t.name, children: employee.name },
+              { label: t.employeeType, children: employeeTypeName ?? record.employeeType },
+              { label: t.epfNo, children: employee.epfNo },
+              { label: t.serviceNo, children: employee.serviceNo },
+              { label: t.branch, children: branch?.name },
+              { label: t.period, children: localizePeriod(periodLabel, lang) },
+              { label: t.status, children: <SalaryStatusTag status={record.status} lang={lang} /> },
+              { label: t.lastUpdated, children: atBy(record.updatedAt, record.updatedBy) },
+              ...(record.completedAt
+                ? [{ label: t.completedAt, children: atBy(record.completedAt, record.completedBy) }]
+                : []),
+            ]}
+          />
+          <Breakdown record={record} t={t} />
+        </div>
+      ) : null}
+    </Modal>
+  );
+};
+
+/**
+ * Saves the rendered pay sheet as a one-page A4 PDF. The page is captured as an
+ * image, so Sinhala text looks exactly as on screen without embedding fonts.
+ * The libraries load only when someone downloads.
+ */
+const downloadPaySheetPdf = async (node: HTMLElement, fileName: string) => {
+  const [{ domToPng }, { jsPDF }] = await Promise.all([import("modern-screenshot"), import("jspdf")]);
+  const png = await domToPng(node, { scale: 2, backgroundColor: "#ffffff" });
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const margin = 10;
+  const pageW = pdf.internal.pageSize.getWidth() - margin * 2;
+  const pageH = pdf.internal.pageSize.getHeight() - margin * 2;
+  // Fit to the page width, shrinking further if the sheet is taller than one page.
+  const ratio = node.offsetHeight / node.offsetWidth;
+  const w = Math.min(pageW, pageH / ratio);
+  pdf.addImage(png, "PNG", margin + (pageW - w) / 2, margin, w, w * ratio);
+  pdf.save(fileName);
+};
+
+const fileSafe = (v: string) => v.trim().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
 
 /** Printable pay sheet. The print CSS in globals.css prints only `.payslip-print`. */
 export const PaySheetModal = ({
@@ -238,67 +398,100 @@ export const PaySheetModal = ({
   employeeTypeName,
   periodLabel,
   onClose,
-}: DetailsModalProps) => (
-  <Modal
-    title="Pay sheet"
-    open={open}
-    onCancel={onClose}
-    width="40rem"
-    centered
-    destroyOnHidden
-    footer={
-      <div className="flex justify-end gap-2">
-        <Button onClick={onClose}>Close</Button>
-        <Button type="primary" icon={<PrinterOutlined />} onClick={() => window.print()}>
-          Print / Save as PDF
-        </Button>
-      </div>
+}: DetailsModalProps) => {
+  const [lang, setLang] = useSalaryLang();
+  const t = TEXT[lang];
+  const period = localizePeriod(periodLabel, lang);
+  const { message } = App.useApp();
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const download = async () => {
+    if (!sheetRef.current || !employee) return;
+    setDownloading(true);
+    try {
+      // e.g. paysheet-EPF001-December-2026.pdf (English month so the name stays ASCII).
+      await downloadPaySheetPdf(sheetRef.current, `paysheet-${fileSafe(employee.epfNo)}-${fileSafe(periodLabel)}.pdf`);
+    } catch {
+      message.error(t.downloadFailed);
+    } finally {
+      setDownloading(false);
     }
-  >
-    {employee && record ? (
-      <div className="payslip-print rounded-xl border border-zinc-200 bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
-          <div>
-            <p className="font-display text-xl font-bold text-zinc-900">{COMPANY.name}</p>
-            <p className="text-xs text-zinc-500">
-              {COMPANY.address.line1}, {COMPANY.address.city}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand">Pay sheet</p>
-            <p className="text-sm text-zinc-700">{periodLabel}</p>
-            {record.status === "DRAFT" ? (
-              <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-600">Draft - not final</p>
-            ) : null}
-          </div>
-        </div>
+  };
 
-        <div className="grid grid-cols-2 gap-x-8 gap-y-1 py-4 text-sm sm:grid-cols-3">
-          {[
-            ["Employee", employee.name],
-            ["Employee type", employeeTypeName ?? record.employeeType],
-            ["Branch", branch?.name ?? "-"],
-            ["EPF No", employee.epfNo],
-            ["Service No", employee.serviceNo],
-            ["Period", periodLabel],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <p className="text-[0.6875rem] text-zinc-400">{k}</p>
-              <p className="font-medium text-zinc-800">{v}</p>
+  return (
+    <Modal
+      title={<TitleWithLang title={t.paySheet} lang={lang} onLang={setLang} />}
+      open={open}
+      onCancel={onClose}
+      width="40rem"
+      centered
+      destroyOnHidden
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button onClick={onClose}>{t.close}</Button>
+          <Button icon={<PrinterOutlined />} onClick={() => window.print()}>
+            {t.print}
+          </Button>
+          <Button
+            type="primary"
+            icon={<DownloadOutlined />}
+            loading={downloading}
+            disabled={!record}
+            onClick={download}
+          >
+            {t.download}
+          </Button>
+        </div>
+      }
+    >
+      {employee && record ? (
+        <div ref={sheetRef} lang={lang} className="payslip-print rounded-xl border border-zinc-200 bg-white p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
+            <div>
+              <p className="font-display text-xl font-bold text-zinc-900">{COMPANY.name}</p>
+              <p className="text-xs text-zinc-500">
+                {COMPANY.address.line1}, {COMPANY.address.city}
+              </p>
             </div>
-          ))}
-        </div>
+            <div className="text-right">
+              <p className="text-sm font-semibold uppercase tracking-wide text-brand">{t.paySheet}</p>
+              <p className="text-sm text-zinc-700">{period}</p>
+              {record.status === "DRAFT" ? (
+                <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-600">{t.draftNotFinal}</p>
+              ) : null}
+            </div>
+          </div>
 
-        <Breakdown record={record} />
+          <div className="grid grid-cols-2 gap-x-8 gap-y-1 py-4 text-sm sm:grid-cols-3">
+            {(
+              [
+                ["employee", t.employee, employee.name],
+                ["type", t.employeeType, employeeTypeName ?? record.employeeType],
+                ["branch", t.branch, branch?.name ?? "-"],
+                ["epf", t.epfNo, employee.epfNo],
+                ["service", t.serviceNo, employee.serviceNo],
+                ["period", t.period, period],
+              ] as const
+            ).map(([key, k, v]) => (
+              <div key={key}>
+                <p className="text-[0.6875rem] text-zinc-400">{k}</p>
+                <p className="font-medium text-zinc-800">{v}</p>
+              </div>
+            ))}
+          </div>
 
-        <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-zinc-500">
-          <div className="border-t border-zinc-300 pt-2">Prepared by</div>
-          <div className="border-t border-zinc-300 pt-2">Employee signature</div>
+          <Breakdown record={record} t={t} />
+
+          <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-zinc-500">
+            <div className="border-t border-zinc-300 pt-2">{t.preparedBy}</div>
+            <div className="border-t border-zinc-300 pt-2">{t.employeeSignature}</div>
+          </div>
+          <p className="mt-6 text-center text-[0.625rem] text-zinc-400">
+            {fill(t.generated, { date: new Date().toLocaleString() })}
+          </p>
         </div>
-        <p className="mt-6 text-center text-[0.625rem] text-zinc-400">
-          Generated {new Date().toLocaleString()} · Computer-generated pay sheet
-        </p>
-      </div>
-    ) : null}
-  </Modal>
-);
+      ) : null}
+    </Modal>
+  );
+};

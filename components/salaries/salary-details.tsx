@@ -9,11 +9,14 @@ import type { Salary, SalaryEmployee } from "@/lib/api/salaries";
 import { formatDateTime } from "@/lib/format";
 import { calculateSalary, fmtNum, fmtPct, formatLKR } from "@/lib/salary";
 
-import { type Lang, localizePeriod, SalaryLangToggle, useSalaryLang } from "./salary-lang";
+import { type Lang, localizePeriod, multilingual, SalaryLangToggle, type SalaryLang, useSalaryLang } from "./salary-lang";
 
 type SalaryBranch = { id: string; name: string; city: string };
 
-/** Strings for the salary details and pay sheet (English / Sinhala). */
+/**
+ * Strings for the salary details (English or Sinhala, as switched) and the
+ * pay sheet (all three together, as "English/සිංහල/தமிழ்").
+ */
 const TEXT = {
   en: {
     salaryDetails: "Salary details",
@@ -131,15 +134,76 @@ const TEXT = {
     employeeSignature: "සේවකයාගේ අත්සන",
     generated: "ජනනය කළේ {date} · පරිගණකයෙන් ජනනය කළ වැටුප් පත්‍රිකාව",
   },
+  ta: {
+    salaryDetails: "சம்பள விவரங்கள்",
+    paySheet: "சம்பளச் சீட்டு",
+    close: "மூடு",
+    edit: "திருத்து",
+    print: "அச்சிடு",
+    download: "PDF பதிவிறக்கு",
+    downloadFailed: "சம்பளச் சீட்டைப் பதிவிறக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    completed: "நிறைவு",
+    draft: "வரைவு",
+    draftNotFinal: "வரைவு - இறுதியானது அல்ல",
+    name: "பெயர்",
+    employee: "ஊழியர்",
+    employeeType: "ஊழியர் வகை",
+    epfNo: "EPF இலக்கம்",
+    serviceNo: "சேவை இலக்கம்",
+    branch: "கிளை",
+    period: "காலம்",
+    status: "நிலை",
+    lastUpdated: "கடைசியாகப் புதுப்பித்தது",
+    completedAt: "நிறைவுசெய்தது",
+    atBy: "{date} - {name} ஆல்",
+    days: "நாட்கள்",
+    hours: "மணித்தியாலங்கள்",
+    basic: "அடிப்படை",
+    fixedAmount: "நிலையான தொகை",
+    workedDays: "வேலை செய்த நாட்கள்",
+    poyaDays: "வேலை செய்த போயா நாட்கள்",
+    extraPoyaDays: "கூடுதல் போயா நாட்கள்",
+    sundayDays: "வேலை செய்த ஞாயிற்றுக்கிழமைகள்",
+    mercantileDays: "வேலை செய்த வர்த்தக விடுமுறைகள்",
+    companyHolidayDays: "நிறுவன விடுமுறைகள்",
+    nightShiftDays: "இரவுப் பணி நாட்கள்",
+    grossSalary: "மொத்தச் சம்பளம்",
+    epfDeduction: "EPF கழிவு",
+    epfDetail: "மொத்தச் சம்பளத்தில் {pct}",
+    afterEpf: "EPF க்குப் பின் சம்பளம்",
+    leaveDays: "வேலை செய்த விடுப்பு நாட்கள்",
+    deepCleaningDays: "ஆழமான சுத்தம் செய்யும் நாட்கள்",
+    ot1: "மேலதிக நேரம்1",
+    ot2: "மேலதிக நேரம்2",
+    incentive: "ஊக்கத்தொகை",
+    allowance: "கொடுப்பனவு",
+    arrears: "நிலுவைத் தொகை",
+    bypart: "பைபார்ட்",
+    totalEarnings: "மொத்த வருமானம்",
+    welfare: "நலன்புரி",
+    advance: "முற்பணம்",
+    shanthaStores: "சாந்த ஸ்டோர்ஸ்",
+    singer: "சிங்கர்",
+    netSalary: "நிகரச் சம்பளம்",
+    companyContributions: "நிறுவனப் பங்களிப்பு (சம்பளத்தில் சேர்க்கப்படாது)",
+    employerEpf: "தொழில் வழங்குநர் EPF மொத்தச் சம்பளத்தில் {pct} ({amount})",
+    employerEtf: "தொழில் வழங்குநர் ETF மொத்தச் சம்பளத்தில் {pct} ({amount})",
+    preparedBy: "தயாரித்தவர்",
+    employeeSignature: "ஊழியர் கையொப்பம்",
+    generated: "உருவாக்கப்பட்டது {date} · கணினியால் உருவாக்கப்பட்ட சம்பளச் சீட்டு",
+  },
 } satisfies Record<Lang, Record<string, string>>;
 
 type Text = (typeof TEXT)[Lang];
+
+/** Pay sheet strings: English, Sinhala and Tamil together. */
+const PAY_SHEET_TEXT = multilingual(TEXT);
 
 /** Fills {key} placeholders in a translated string. */
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
 
-export const SalaryStatusTag = ({ status, lang = "en" }: { status: Salary["status"]; lang?: Lang }) =>
+export const SalaryStatusTag = ({ status, lang = "en" }: { status: Salary["status"]; lang?: SalaryLang }) =>
   status === "COMPLETED" ? (
     <Tag color="green" variant="filled">
       {TEXT[lang].completed}
@@ -156,7 +220,7 @@ const Line = ({ label, detail, value }: { label: string; detail: string; value: 
       {label}
       <span className="block text-xs text-zinc-400">{detail}</span>
     </span>
-    <span className="self-center tabular-nums text-zinc-900">{formatLKR(value)}</span>
+    <span className="self-center whitespace-nowrap tabular-nums text-zinc-900">{formatLKR(value)}</span>
   </div>
 );
 
@@ -209,18 +273,18 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
         />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>{t.grossSalary}</span>
-          <span className="tabular-nums">{formatLKR(s.dayPay)}</span>
+          <span className="whitespace-nowrap tabular-nums">{formatLKR(s.dayPay)}</span>
         </div>
         <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
           <span className="text-zinc-600">
             {t.epfDeduction}
             <span className="block text-xs text-zinc-400">{fill(t.epfDetail, { pct: fmtPct(r.epfEmployeeRate) })}</span>
           </span>
-          <span className="self-center tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
+          <span className="self-center whitespace-nowrap tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
         </div>
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>{t.afterEpf}</span>
-          <span className="tabular-nums">{formatLKR(s.afterEpf)}</span>
+          <span className="whitespace-nowrap tabular-nums">{formatLKR(s.afterEpf)}</span>
         </div>
         <Line
           label={t.leaveDays}
@@ -248,7 +312,7 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
         <Line label={t.bypart} detail={t.fixedAmount} value={record.bypart} />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
           <span>{t.totalEarnings}</span>
-          <span className="tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
+          <span className="whitespace-nowrap tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
         </div>
         {(
           [
@@ -266,17 +330,17 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
       </div>
       <div className="flex items-center justify-between bg-ink px-5 py-4 text-white">
         <span className="text-sm font-medium text-white/70">{t.netSalary}</span>
-        <span className="font-display text-2xl font-bold tabular-nums">{formatLKR(s.netSalary)}</span>
+        <span className="font-display text-2xl font-bold whitespace-nowrap tabular-nums">{formatLKR(s.netSalary)}</span>
       </div>
       <div className="bg-zinc-50 px-4 py-3 text-sm">
         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{t.companyContributions}</p>
-        <div className="flex justify-between text-zinc-600">
+        <div className="flex justify-between gap-3 text-zinc-600">
           <span>{fill(t.employerEpf, { pct: fmtPct(r.epfEmployerRate), amount: formatLKR(s.dayPay) })}</span>
-          <span className="tabular-nums">{formatLKR(s.epfEmployer)}</span>
+          <span className="whitespace-nowrap tabular-nums">{formatLKR(s.epfEmployer)}</span>
         </div>
-        <div className="mt-1 flex justify-between text-zinc-600">
+        <div className="mt-1 flex justify-between gap-3 text-zinc-600">
           <span>{fill(t.employerEtf, { pct: fmtPct(r.etfEmployerRate), amount: formatLKR(s.dayPay) })}</span>
-          <span className="tabular-nums">{formatLKR(s.etfEmployer)}</span>
+          <span className="whitespace-nowrap tabular-nums">{formatLKR(s.etfEmployer)}</span>
         </div>
       </div>
     </div>
@@ -284,7 +348,15 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
 };
 
 /** Modal title with the English / Sinhala switch on the right. */
-const TitleWithLang = ({ title, lang, onLang }: { title: string; lang: Lang; onLang: (next: Lang) => void }) => (
+const TitleWithLang = ({
+  title,
+  lang,
+  onLang,
+}: {
+  title: string;
+  lang: SalaryLang;
+  onLang: (next: SalaryLang) => void;
+}) => (
   <div className="flex items-center justify-between gap-3 pr-8">
     <span>{title}</span>
     <SalaryLangToggle value={lang} onChange={onLang} />
@@ -327,11 +399,11 @@ export const SalaryViewModal = ({
       title={<TitleWithLang title={t.salaryDetails} lang={lang} onLang={setLang} />}
       open={open}
       onCancel={onClose}
-      width="35rem"
+      width="min(50rem, calc(100vw - 2rem))"
       centered
       destroyOnHidden
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{t.close}</Button>
           <Tooltip title={editDisabledReason}>
             <Button type="primary" icon={<EditOutlined />} onClick={onEdit} disabled={!!editDisabledReason}>
@@ -399,9 +471,8 @@ export const PaySheetModal = ({
   periodLabel,
   onClose,
 }: DetailsModalProps) => {
-  const [lang, setLang] = useSalaryLang();
-  const t = TEXT[lang];
-  const period = localizePeriod(periodLabel, lang);
+  const t = PAY_SHEET_TEXT;
+  const period = localizePeriod(periodLabel, "all");
   const { message } = App.useApp();
   const sheetRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
@@ -421,14 +492,14 @@ export const PaySheetModal = ({
 
   return (
     <Modal
-      title={<TitleWithLang title={t.paySheet} lang={lang} onLang={setLang} />}
+      title={t.paySheet}
       open={open}
       onCancel={onClose}
-      width="40rem"
+      width="min(56rem, calc(100vw - 2rem))"
       centered
       destroyOnHidden
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{t.close}</Button>
           <Button icon={<PrinterOutlined />} onClick={() => window.print()}>
             {t.print}
@@ -446,7 +517,7 @@ export const PaySheetModal = ({
       }
     >
       {employee && record ? (
-        <div ref={sheetRef} lang={lang} className="payslip-print rounded-xl border border-zinc-200 bg-white p-6">
+        <div ref={sheetRef} className="payslip-print rounded-xl border border-zinc-200 bg-white p-6">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
             <div>
               <p className="font-display text-xl font-bold text-zinc-900">{COMPANY.name}</p>

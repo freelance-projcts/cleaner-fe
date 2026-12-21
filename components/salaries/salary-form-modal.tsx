@@ -14,7 +14,7 @@ import {
   type SalaryRules,
 } from "@/lib/salary";
 
-import { type Lang, localizePeriod, SalaryLangToggle, useSalaryLang } from "./salary-lang";
+import { localizePeriod, SalaryLangToggle, type SalaryLang, useSalaryLang } from "./salary-lang";
 
 const moneyFormatter = (v: number | string | undefined) => `${v ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const moneyParser = (v: string | undefined) => Number((v ?? "").replace(/,/g, "")) as unknown as 0;
@@ -151,7 +151,7 @@ const TEXT = {
     employerEpf: "සේවා යෝජක EPF (දළ වැටුපෙන් {pct})",
     employerEtf: "සේවා යෝජක ETF (දළ වැටුපෙන් {pct})",
   },
-} satisfies Record<Lang, Record<string, string>>;
+} satisfies Record<SalaryLang, Record<string, string>>;
 
 type SalaryFormModalProps = {
   open: boolean;
@@ -189,7 +189,7 @@ export const SalaryFormModal = ({
   /** Which footer button submitted the form. */
   const submitStatus = useRef<SalaryStatus>("DRAFT");
   const isOverride = record?.status === "COMPLETED";
-  // Shared with the salary details and pay sheet, and remembered across visits.
+  // Shared with the salary details, and remembered across visits.
   const [lang, changeLang] = useSalaryLang();
   const t = TEXT[lang];
   const isEdit = record !== null;
@@ -275,11 +275,11 @@ export const SalaryFormModal = ({
       }
       open={open}
       onCancel={onClose}
-      width="53.75rem" // 860px at 100%; rem so it grows with the text-size setting
+      width="min(62rem, calc(100vw - 2rem))" // ~992px at 100%; rem so it grows with the text-size setting
       destroyOnHidden
       centered
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{t.cancel}</Button>
           {isOverride ? null : (
             <Button loading={submitting} disabled={negativeNet} onClick={() => submit("DRAFT")}>
@@ -296,7 +296,7 @@ export const SalaryFormModal = ({
         <Alert className="!mt-4" type="warning" showIcon title={t.overrideTitle} description={t.overrideText} />
       ) : null}
       {negativeNet ? <Alert className="!mt-4" type="error" showIcon title={t.negativeNet} /> : null}
-      <div lang={lang} className="mt-4 grid gap-6 md:grid-cols-[1fr_21.25rem]">
+      <div lang={lang} className="mt-4 grid gap-6 md:grid-cols-[1fr_23rem]">
         {/* Left: inputs */}
         <Form
           form={form}
@@ -329,7 +329,7 @@ export const SalaryFormModal = ({
             )
           }
         >
-          <div className="grid grid-cols-2 gap-x-3">
+          <div className="grid gap-x-4 sm:grid-cols-2">
             <Form.Item label={t.basicSalary} extra={isOverride ? t.fromSnapshot : `${t.fromConfigs} · ${employeeTypeName ?? ""}`}>
               <InputNumber className="!w-full" value={dailyRate} disabled prefix="Rs." precision={2} />
             </Form.Item>
@@ -468,7 +468,7 @@ export const SalaryFormModal = ({
           <p className="mb-2 border-t border-zinc-100 pt-3 text-xs font-semibold uppercase tracking-wide text-zinc-500">
             {t.deductions}
           </p>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
             {(
               [
                 ["welfareDeduction", t.welfare],
@@ -500,87 +500,87 @@ export const SalaryFormModal = ({
         {/* Right: live calculation */}
         <div className="h-fit rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">{t.calculation}</p>
-          <div className="flex justify-between text-zinc-600">
+          <div className="flex justify-between gap-3 text-zinc-600">
             <span>
               {workedDays} {t.calcDays} × {formatLKR(dailyRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.normalPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.normalPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               {poyaDays} {t.calcPoya} × {formatLKR(s.poyaRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.poyaPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.poyaPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               {extraPoyaDays} {t.calcExtraPoya} × {formatLKR(s.extraPoyaRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.extraPoyaPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.extraPoyaPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               {sundayDays} {t.calcSundays} × {formatLKR(s.sundayRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.sundayPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.sundayPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               {mercantileDays} {t.calcMercantile} × {formatLKR(s.mercantileRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.mercantilePay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.mercantilePay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               {companyHolidayDays} {t.calcCompanyHolidays} × {formatLKR(s.companyHolidayRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.companyHolidayPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.companyHolidayPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               {nightShiftDays} {t.calcNightShifts} × {formatLKR(s.nightShiftRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.nightShiftPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.nightShiftPay)}</span>
           </div>
-          <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
+          <div className="mt-2 flex justify-between gap-3 border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>{t.grossSalary}</span>
-            <span className="tabular-nums">{formatLKR(s.dayPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.dayPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
-            <span>{t.epf.replace("{pct}", fmtPct(rules.epfEmployeeRate))}</span>
-            <span className="tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
+            <span>{t.epf.replaceAll("{pct}", fmtPct(rules.epfEmployeeRate))}</span>
+            <span className="whitespace-nowrap tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
           </div>
-          <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
+          <div className="mt-2 flex justify-between gap-3 border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>{t.afterEpf}</span>
-            <span className="tabular-nums">{formatLKR(s.afterEpf)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.afterEpf)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               + {leaveDays} {t.calcLeaveDays} × {formatLKR(s.leaveRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.leavePay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.leavePay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               + {deepCleaningDays} {t.calcDeepCleaning} × {formatLKR(s.deepCleaningRate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.deepCleaningPay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.deepCleaningPay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               + {t.ot1} {ot1Hours} {t.calcHours} × {formatLKR(s.ot1Rate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.ot1Pay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.ot1Pay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>
               + {t.ot2} {ot2Hours} {t.calcHours} × {formatLKR(s.ot2Rate)}
             </span>
-            <span className="tabular-nums">{formatLKR(s.ot2Pay)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.ot2Pay)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-zinc-600">
+          <div className="mt-1 flex justify-between gap-3 text-zinc-600">
             <span>+ {t.incentive}</span>
-            <span className="tabular-nums">{formatLKR(incentive)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(incentive)}</span>
           </div>
           {(
             [
@@ -589,14 +589,14 @@ export const SalaryFormModal = ({
               ["bypart", t.bypart, bypart],
             ] as const
           ).map(([key, label, value]) => (
-            <div key={key} className="mt-1 flex justify-between text-zinc-600">
+            <div key={key} className="mt-1 flex justify-between gap-3 text-zinc-600">
               <span>+ {label}</span>
-              <span className="tabular-nums">{formatLKR(value)}</span>
+              <span className="whitespace-nowrap tabular-nums">{formatLKR(value)}</span>
             </div>
           ))}
-          <div className="mt-2 flex justify-between border-t border-zinc-200 pt-2 font-medium text-zinc-800">
+          <div className="mt-2 flex justify-between gap-3 border-t border-zinc-200 pt-2 font-medium text-zinc-800">
             <span>{t.totalEarnings}</span>
-            <span className="tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
+            <span className="whitespace-nowrap tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
           </div>
           {(
             [
@@ -606,24 +606,24 @@ export const SalaryFormModal = ({
               ["singer", t.singer, singerDeduction],
             ] as const
           ).map(([key, label, value]) => (
-            <div key={key} className="mt-1 flex justify-between text-zinc-600">
+            <div key={key} className="mt-1 flex justify-between gap-3 text-zinc-600">
               <span>- {label}</span>
-              <span className="tabular-nums text-red-600">- {formatLKR(value)}</span>
+              <span className="whitespace-nowrap tabular-nums text-red-600">- {formatLKR(value)}</span>
             </div>
           ))}
-          <div className="mt-3 flex items-center justify-between rounded-lg bg-ink px-3 py-2.5 text-white">
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-ink px-3 py-2.5 text-white">
             <span className="text-sm font-medium text-white/70">{t.netSalary}</span>
-            <span className="font-display text-lg font-bold tabular-nums">{formatLKR(s.netSalary)}</span>
+            <span className="font-display text-lg font-bold whitespace-nowrap tabular-nums">{formatLKR(s.netSalary)}</span>
           </div>
           <div className="mt-3 border-t border-dashed border-zinc-300 pt-2 text-xs text-zinc-500">
             <p className="mb-1 font-semibold uppercase tracking-wide">{t.companySide}</p>
-            <div className="flex justify-between">
-              <span>{t.employerEpf.replace("{pct}", fmtPct(rules.epfEmployerRate))}</span>
-              <span className="tabular-nums">{formatLKR(s.epfEmployer)}</span>
+            <div className="flex justify-between gap-3">
+              <span>{t.employerEpf.replaceAll("{pct}", fmtPct(rules.epfEmployerRate))}</span>
+              <span className="whitespace-nowrap tabular-nums">{formatLKR(s.epfEmployer)}</span>
             </div>
-            <div className="mt-0.5 flex justify-between">
-              <span>{t.employerEtf.replace("{pct}", fmtPct(rules.etfEmployerRate))}</span>
-              <span className="tabular-nums">{formatLKR(s.etfEmployer)}</span>
+            <div className="mt-0.5 flex justify-between gap-3">
+              <span>{t.employerEtf.replaceAll("{pct}", fmtPct(rules.etfEmployerRate))}</span>
+              <span className="whitespace-nowrap tabular-nums">{formatLKR(s.etfEmployer)}</span>
             </div>
           </div>
         </div>

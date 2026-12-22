@@ -68,6 +68,7 @@ const TEXT = {
     advance: "Advance",
     shanthaStores: "Shantha Stores",
     singer: "Singer",
+    otherDeduction: "Other deduction",
     netSalary: "Net salary",
     companyContributions: "Company contributions (not added to salary)",
     employerEpf: "Employer EPF {pct} of gross ({amount})",
@@ -126,6 +127,7 @@ const TEXT = {
     advance: "අත්තිකාරම්",
     shanthaStores: "ශාන්ත ස්ටෝර්ස්",
     singer: "සිංගර්",
+    otherDeduction: "වෙනත් අඩු කිරීම්",
     netSalary: "ශුද්ධ වැටුප",
     companyContributions: "සමාගම් දායකත්වය (වැටුපට එකතු නොවේ)",
     employerEpf: "සේවා යෝජක EPF දළ වැටුපෙන් {pct} ({amount})",
@@ -184,6 +186,7 @@ const TEXT = {
     advance: "முற்பணம்",
     shanthaStores: "சாந்த ஸ்டோர்ஸ்",
     singer: "சிங்கர்",
+    otherDeduction: "ஏனைய கழிவுகள்",
     netSalary: "நிகரச் சம்பளம்",
     companyContributions: "நிறுவனப் பங்களிப்பு (சம்பளத்தில் சேர்க்கப்படாது)",
     employerEpf: "தொழில் வழங்குநர் EPF மொத்தச் சம்பளத்தில் {pct} ({amount})",
@@ -320,6 +323,7 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
             ["advance", t.advance, record.advanceDeduction],
             ["shantha", t.shanthaStores, record.shanthaStoresDeduction],
             ["singer", t.singer, record.singerDeduction],
+            ["other", t.otherDeduction, record.otherDeduction ?? 0],
           ] as const
         ).map(([key, label, value]) => (
           <div key={key} className="flex justify-between gap-3 px-4 py-2.5 text-sm">

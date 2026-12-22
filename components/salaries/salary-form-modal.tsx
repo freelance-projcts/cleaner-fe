@@ -60,6 +60,7 @@ const TEXT = {
     advance: "Advance",
     shanthaStores: "Shantha Stores",
     singer: "Singer",
+    otherDeduction: "Other deduction",
     perDay: "/ day",
     perHour: "/ hour",
     inGross: "in gross",
@@ -125,6 +126,7 @@ const TEXT = {
     advance: "අත්තිකාරම්",
     shanthaStores: "ශාන්ත ස්ටෝර්ස්",
     singer: "සිංගර්",
+    otherDeduction: "වෙනත් අඩු කිරීම්",
     perDay: "/ දිනකට",
     perHour: "/ පැයකට",
     inGross: "දළ වැටුපට",
@@ -210,9 +212,10 @@ export const SalaryFormModal = ({
   const advanceDeduction = Form.useWatch("advanceDeduction", form) ?? 0;
   const shanthaStoresDeduction = Form.useWatch("shanthaStoresDeduction", form) ?? 0;
   const singerDeduction = Form.useWatch("singerDeduction", form) ?? 0;
+  const otherDeduction = Form.useWatch("otherDeduction", form) ?? 0;
   const ot1Hours = Form.useWatch("ot1Hours", form) ?? 0;
   const ot2Hours = Form.useWatch("ot2Hours", form) ?? 0;
-  const s = calculateSalary(dailyRate, rules, { workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction, ot1Hours, ot2Hours });
+  const s = calculateSalary(dailyRate, rules, { workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction, otherDeduction, ot1Hours, ot2Hours });
 
   useEffect(() => {
     if (!open) return;
@@ -236,6 +239,7 @@ export const SalaryFormModal = ({
             advanceDeduction: record.advanceDeduction,
             shanthaStoresDeduction: record.shanthaStoresDeduction,
             singerDeduction: record.singerDeduction,
+            otherDeduction: record.otherDeduction ?? 0,
             ot1Hours: record.ot1Hours,
             ot2Hours: record.ot2Hours,
           }
@@ -322,6 +326,7 @@ export const SalaryFormModal = ({
               advanceDeduction: values.advanceDeduction ?? 0,
               shanthaStoresDeduction: values.shanthaStoresDeduction ?? 0,
               singerDeduction: values.singerDeduction ?? 0,
+              otherDeduction: values.otherDeduction ?? 0,
               ot1Hours: values.ot1Hours ?? 0,
               ot2Hours: values.ot2Hours ?? 0,
               },
@@ -475,6 +480,7 @@ export const SalaryFormModal = ({
                 ["advanceDeduction", t.advance],
                 ["shanthaStoresDeduction", t.shanthaStores],
                 ["singerDeduction", t.singer],
+                ["otherDeduction", t.otherDeduction],
               ] as const
             ).map(([name, label]) => (
               <Form.Item
@@ -604,6 +610,7 @@ export const SalaryFormModal = ({
               ["advance", t.advance, advanceDeduction],
               ["shanthaStores", t.shanthaStores, shanthaStoresDeduction],
               ["singer", t.singer, singerDeduction],
+              ["other", t.otherDeduction, otherDeduction],
             ] as const
           ).map(([key, label, value]) => (
             <div key={key} className="mt-1 flex justify-between gap-3 text-zinc-600">

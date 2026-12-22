@@ -52,6 +52,7 @@ export type SalaryInput = {
   advanceDeduction: number;
   shanthaStoresDeduction: number;
   singerDeduction: number;
+  otherDeduction: number;
 };
 
 export const EMPTY_SALARY_INPUT: Omit<SalaryInput, "workedDays"> = {
@@ -73,6 +74,7 @@ export const EMPTY_SALARY_INPUT: Omit<SalaryInput, "workedDays"> = {
   advanceDeduction: 0,
   shanthaStoresDeduction: 0,
   singerDeduction: 0,
+  otherDeduction: 0,
 };
 
 export const SALARY_INPUT_KEYS = ["workedDays", ...Object.keys(EMPTY_SALARY_INPUT)] as (keyof SalaryInput)[];
@@ -83,7 +85,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Gross    = basic x worked days + poya, extra poya, Sunday, mercantile, company holiday and night shift pay
  * EPF      = epfEmployeeRate x gross
  * Earnings = gross - EPF + leave pay + deep cleaning pay + OT1 + OT2 + incentive + allowance + arrears + bypart
- * Net      = earnings - (welfare + advance + Shantha Stores + Singer)
+ * Net      = earnings - (welfare + advance + Shantha Stores + Singer + Other)
  * Employer EPF/ETF are shown for information only (not added to salary).
  */
 export const calculateSalary = (dailyRate: number, r: SalaryRules, d: SalaryInput) => {
@@ -115,10 +117,10 @@ export const calculateSalary = (dailyRate: number, r: SalaryRules, d: SalaryInpu
   const totalBeforeDeductions = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart,
   );
-  const totalDeductions = round2(d.welfareDeduction + d.advanceDeduction + d.shanthaStoresDeduction + d.singerDeduction);
+  const totalDeductions = round2(d.welfareDeduction + d.advanceDeduction + d.shanthaStoresDeduction + d.singerDeduction + d.otherDeduction);
   const netSalary = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart -
-      d.welfareDeduction - d.advanceDeduction - d.shanthaStoresDeduction - d.singerDeduction,
+      d.welfareDeduction - d.advanceDeduction - d.shanthaStoresDeduction - d.singerDeduction - d.otherDeduction,
   );
   return {
     normalPay,

@@ -79,3 +79,33 @@ export const saveSalary = (employeeId: string, period: string, input: SalarySave
   apiFetch<{ salary: Salary }>(`/salaries/${employeeId}/${period}`, { method: "PUT", body: input }).then(
     (res) => res.salary,
   );
+
+/** A salary from GET /salaries/all, with the employee it belongs to. */
+export type SalaryWithEmployee = Salary & {
+  employee: {
+    id: string;
+    epfNo: string;
+    serviceNo: string;
+    name: string;
+    nic: string;
+    gender: "MALE" | "FEMALE" | "OTHER";
+    employeeType: string | null;
+    branch: { id: string; name: string; city: string };
+  };
+};
+
+export type ListAllSalariesParams = {
+  period?: string;
+  branchId?: string;
+  status?: SalaryStatus;
+  search?: string;
+  employeeType?: string;
+  sortBy?: "name" | "epfNo" | "serviceNo" | "period" | "netSalary" | "updatedAt";
+  sortOrder?: "asc" | "desc";
+};
+
+/** Every saved salary matching the filters - not paginated. */
+export const listAllSalaries = (params: ListAllSalariesParams) =>
+  apiFetch<{ items: SalaryWithEmployee[]; total: number }>("/salaries/all", { query: params }).then(
+    (res) => res.items,
+  );

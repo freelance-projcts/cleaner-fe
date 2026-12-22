@@ -2,7 +2,7 @@
 
 import { DownloadOutlined, EditOutlined, PrinterOutlined } from "@ant-design/icons";
 import { App, Button, Descriptions, Modal, Tag, Tooltip } from "antd";
-import { useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 
 import { COMPANY } from "@/constants/company";
 import type { Salary, SalaryEmployee } from "@/lib/api/salaries";
@@ -465,6 +465,69 @@ const downloadPaySheetPdf = async (node: HTMLElement, fileName: string) => {
 
 const fileSafe = (v: string) => v.trim().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
 
+type PaySheetProps = {
+  employee: Pick<SalaryEmployee, "name" | "epfNo" | "serviceNo">;
+  branch: SalaryBranch | null;
+  record: Salary;
+  employeeTypeName?: string | null;
+  periodLabel: string;
+  className?: string;
+  ref?: Ref<HTMLDivElement>;
+};
+
+/** One employee's pay sheet, in English, Sinhala and Tamil together. */
+const PaySheet = ({ employee, branch, record, employeeTypeName, periodLabel, className = "", ref }: PaySheetProps) => {
+  const t = PAY_SHEET_TEXT;
+  const period = localizePeriod(periodLabel, "all");
+  return (
+    <div ref={ref} className={`rounded-xl border border-zinc-200 bg-white p-6 ${className}`}>
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
+        <div>
+          <p className="font-display text-xl font-bold text-zinc-900">{COMPANY.name}</p>
+          <p className="text-xs text-zinc-500">
+            {COMPANY.address.line1}, {COMPANY.address.city}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-sm font-semibold uppercase tracking-wide text-brand">{t.paySheet}</p>
+          <p className="text-sm text-zinc-700">{period}</p>
+          {record.status === "DRAFT" ? (
+            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-600">{t.draftNotFinal}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-8 gap-y-1 py-4 text-sm sm:grid-cols-3">
+        {(
+          [
+            ["employee", t.employee, employee.name],
+            ["type", t.employeeType, employeeTypeName ?? record.employeeType],
+            ["branch", t.branch, branch?.name ?? "-"],
+            ["epf", t.epfNo, employee.epfNo],
+            ["service", t.serviceNo, employee.serviceNo],
+            ["period", t.period, period],
+          ] as const
+        ).map(([key, k, v]) => (
+          <div key={key}>
+            <p className="text-[0.6875rem] text-zinc-400">{k}</p>
+            <p className="font-medium text-zinc-800">{v}</p>
+          </div>
+        ))}
+      </div>
+
+      <Breakdown record={record} t={t} />
+
+      <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-zinc-500">
+        <div className="border-t border-zinc-300 pt-2">{t.preparedBy}</div>
+        <div className="border-t border-zinc-300 pt-2">{t.employeeSignature}</div>
+      </div>
+      <p className="mt-6 text-center text-[0.625rem] text-zinc-400">
+        {fill(t.generated, { date: new Date().toLocaleString() })}
+      </p>
+    </div>
+  );
+};
+
 /** Printable pay sheet. The print CSS in globals.css prints only `.payslip-print`. */
 export const PaySheetModal = ({
   open,
@@ -476,7 +539,6 @@ export const PaySheetModal = ({
   onClose,
 }: DetailsModalProps) => {
   const t = PAY_SHEET_TEXT;
-  const period = localizePeriod(periodLabel, "all");
   const { message } = App.useApp();
   const sheetRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
@@ -521,52 +583,118 @@ export const PaySheetModal = ({
       }
     >
       {employee && record ? (
-        <div ref={sheetRef} className="payslip-print rounded-xl border border-zinc-200 bg-white p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200 pb-4">
-            <div>
-              <p className="font-display text-xl font-bold text-zinc-900">{COMPANY.name}</p>
-              <p className="text-xs text-zinc-500">
-                {COMPANY.address.line1}, {COMPANY.address.city}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-sm font-semibold uppercase tracking-wide text-brand">{t.paySheet}</p>
-              <p className="text-sm text-zinc-700">{period}</p>
-              {record.status === "DRAFT" ? (
-                <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-amber-600">{t.draftNotFinal}</p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-x-8 gap-y-1 py-4 text-sm sm:grid-cols-3">
-            {(
-              [
-                ["employee", t.employee, employee.name],
-                ["type", t.employeeType, employeeTypeName ?? record.employeeType],
-                ["branch", t.branch, branch?.name ?? "-"],
-                ["epf", t.epfNo, employee.epfNo],
-                ["service", t.serviceNo, employee.serviceNo],
-                ["period", t.period, period],
-              ] as const
-            ).map(([key, k, v]) => (
-              <div key={key}>
-                <p className="text-[0.6875rem] text-zinc-400">{k}</p>
-                <p className="font-medium text-zinc-800">{v}</p>
-              </div>
-            ))}
-          </div>
-
-          <Breakdown record={record} t={t} />
-
-          <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-zinc-500">
-            <div className="border-t border-zinc-300 pt-2">{t.preparedBy}</div>
-            <div className="border-t border-zinc-300 pt-2">{t.employeeSignature}</div>
-          </div>
-          <p className="mt-6 text-center text-[0.625rem] text-zinc-400">
-            {fill(t.generated, { date: new Date().toLocaleString() })}
-          </p>
-        </div>
+        <PaySheet
+          ref={sheetRef}
+          className="payslip-print"
+          employee={employee}
+          branch={branch}
+          record={record}
+          employeeTypeName={employeeTypeName}
+          periodLabel={periodLabel}
+        />
       ) : null}
     </Modal>
+  );
+};
+
+export type BulkPaySheet = {
+  employee: Pick<SalaryEmployee, "id" | "name" | "epfNo" | "serviceNo">;
+  branch: SalaryBranch | null;
+  record: Salary;
+  employeeTypeName?: string | null;
+};
+
+/** Width each sheet is laid out at before capture; sets how large the text ends up in the PDF. */
+const BULK_SHEET_WIDTH_PX = 600;
+
+/**
+ * Renders every pay sheet off-screen, captures each one as an image and saves
+ * them as one A4 landscape PDF with two pay sheets side by side per page (with
+ * a dashed cut line between them). Mount it to start; onDone fires once the
+ * file is saved (or with the error if it failed).
+ */
+export const BulkPaySheetExport = ({
+  sheets,
+  periodLabel,
+  fileName,
+  onProgress,
+  onDone,
+}: {
+  sheets: BulkPaySheet[];
+  periodLabel: string;
+  fileName: string;
+  onProgress?: (done: number, total: number) => void;
+  onDone: (error?: unknown) => void;
+}) => {
+  const nodes = useRef<(HTMLDivElement | null)[]>([]);
+  const started = useRef(false);
+  // Keep the latest callbacks without restarting the export when the parent re-renders.
+  const callbacks = useRef({ onProgress, onDone });
+  useEffect(() => {
+    callbacks.current = { onProgress, onDone };
+  });
+
+  useEffect(() => {
+    if (started.current) return; // React StrictMode runs effects twice in dev: export once.
+    started.current = true;
+    (async () => {
+      try {
+        const [{ domToJpeg }, { jsPDF }] = await Promise.all([import("modern-screenshot"), import("jspdf")]);
+        await document.fonts?.ready;
+        const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+        const margin = 8;
+        const gutter = 10; // space between the two sheets; the cut line runs down its middle
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const slotW = (pageW - margin * 2 - gutter) / 2;
+        const slotH = pageH - margin * 2;
+        const list = nodes.current.slice(0, sheets.length);
+        for (let i = 0; i < list.length; i++) {
+          const node = list[i];
+          if (!node) continue;
+          const slot = i % 2;
+          if (i > 0 && slot === 0) pdf.addPage();
+          if (slot === 0 && i + 1 < list.length) {
+            // Dashed cut line between the two sheets.
+            pdf.setDrawColor(180);
+            pdf.setLineDashPattern([2, 2], 0);
+            pdf.line(pageW / 2, margin, pageW / 2, pageH - margin);
+            pdf.setLineDashPattern([], 0);
+          }
+          // JPEG keeps a large branch's PDF small; scale 2 keeps the text sharp.
+          const img = await domToJpeg(node, { scale: 2, quality: 0.92, backgroundColor: "#ffffff" });
+          const ratio = node.offsetHeight / node.offsetWidth;
+          const w = Math.min(slotW, slotH / ratio);
+          const x = margin + slot * (slotW + gutter) + (slotW - w) / 2;
+          pdf.addImage(img, "JPEG", x, margin, w, w * ratio);
+          callbacks.current.onProgress?.(i + 1, list.length);
+        }
+        pdf.save(fileName);
+        callbacks.current.onDone();
+      } catch (err) {
+        callbacks.current.onDone(err ?? new Error("Export failed"));
+      }
+    })();
+  }, [sheets, fileName]);
+
+  return (
+    // Off-screen (not display:none) so the browser lays the sheets out and they can be captured.
+    <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0">
+      {sheets.map((s, i) => (
+        <div key={s.employee.id} className="mb-4" style={{ width: BULK_SHEET_WIDTH_PX }}>
+          <PaySheet
+            ref={(el) => {
+              nodes.current[i] = el;
+            }}
+            className="payslip-compact"
+            employee={s.employee}
+            branch={s.branch}
+            record={s.record}
+            employeeTypeName={s.employeeTypeName}
+            periodLabel={periodLabel}
+          />
+        </div>
+      ))}
+    </div>
   );
 };

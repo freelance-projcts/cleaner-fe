@@ -4,8 +4,10 @@ import {
   ApartmentOutlined,
   ArrowLeftOutlined,
   CheckCircleFilled,
+  DownloadOutlined,
   EditOutlined,
   EyeOutlined,
+  FileExcelOutlined,
   FileTextOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -16,15 +18,17 @@ import Link from "next/link";
 import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";
 
-import { PaySheetModal, SalaryStatusTag, SalaryViewModal } from "./salary-details";
+import { BulkPaySheetExport, type BulkPaySheet, PaySheetModal, SalaryStatusTag, SalaryViewModal } from "./salary-details";
 import { SalaryFormModal } from "./salary-form-modal";
 import { PageHeader, Panel } from "@/components/common/page-header";
 import { QueryError } from "@/components/common/query-error";
+import { COMPANY } from "@/constants/company";
 import { PERMISSIONS } from "@/constants/permissions";
 import ROUTES from "@/constants/routes";
 import {
   getSalarySettings,
   getSalarySummary,
+  listAllSalaries,
   listBranchSalaries,
   saveSalary,
   type SalaryRow,
@@ -33,6 +37,7 @@ import {
 } from "@/lib/api/salaries";
 import { errorMessage, showTotal } from "@/lib/format";
 import { usePermissions } from "@/lib/hooks/use-permissions";
+import { buildPayrollCsv, downloadCsv } from "@/lib/payroll-csv";
 import { QUERY_KEYS } from "@/lib/query-keys";
 import { calculateSalary, formatLKR, type SalaryInput, type SalaryRules } from "@/lib/salary";
 
@@ -72,6 +77,13 @@ export const SalariesFeature = () => {
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState<ModalKind>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** Pay sheets being exported to one PDF (null when no export is running). */
+  const [bulkExport, setBulkExport] = useState<{ sheets: BulkPaySheet[]; fileName: string } | null>(null);
+  const [exportState, setExportState] = useState<{ loading: boolean; done: number; total: number }>({
+    loading: false,
+    done: 0,
+    total: 0,
+  });
 
   const settingsQuery = useQuery({ queryKey: [...QUERY_KEYS.salaries, "settings"], queryFn: getSalarySettings });
   const settings = settingsQuery.data;
@@ -112,8 +124,13 @@ export const SalariesFeature = () => {
     return typeof basis === "string" ? basis : null;
   };
 
+  /** Only this month and last month can be picked. */
+  const isPeriodAllowed = (d: Dayjs) => {
+    const thisMonth = dayjs().startOf("month");
+    return !d.isAfter(thisMonth, "month") && !d.isBefore(thisMonth.subtract(1, "month"), "month");
+  };
   const changePeriod = (value: Dayjs | null) => {
-    if (value) setPeriod(value.startOf("month"));
+    if (value && isPeriodAllowed(value)) setPeriod(value.startOf("month"));
   };
   const open = (kind: ModalKind, row: SalaryRow) => {
     setActiveId(row.employee.id);
@@ -250,6 +267,75 @@ export const SalariesFeature = () => {
   ];
 
   const branch = selected?.branch ?? null;
+  const savedCount = selected ? selected.completed + selected.drafts : 0;
+
+  /** Every saved salary in the selected branch for the month, two pay sheets per A4 page. */
+  const exportAllPaySheets = async () => {
+    if (!branch) return;
+    setExportState({ loading: true, done: 0, total: 0 });
+    try {
+      const items = await listAllSalaries({ branchId: branch.id, period: periodKey, sortBy: "name" });
+      if (items.length === 0) {
+        message.info(`No saved salaries in ${branch.name} for ${periodLabel}.`);
+        setExportState({ loading: false, done: 0, total: 0 });
+        return;
+      }
+      setExportState({ loading: true, done: 0, total: items.length });
+      setBulkExport({
+        sheets: items.map(({ employee, ...record }) => ({
+          employee,
+          branch: employee.branch,
+          record,
+          employeeTypeName: typeName(record.employeeType),
+        })),
+        // e.g. paysheets-Colombo-Branch-December-2026.pdf
+        fileName: `paysheets-${branch.name.trim().replace(/[^\w-]+/g, "-")}-${periodLabel.replace(/\s+/g, "-")}.pdf`,
+      });
+    } catch (err) {
+      message.error(errorMessage(err, "Could not load the salaries to export."));
+      setExportState({ loading: false, done: 0, total: 0 });
+    }
+  };
+
+  const [exportingPayroll, setExportingPayroll] = useState(false);
+
+  /** Payroll register for the selected branch and month: every saved salary, all details, as CSV. */
+  const exportPayrollCsv = async () => {
+    if (!branch) return;
+    setExportingPayroll(true);
+    try {
+      const items = await listAllSalaries({ branchId: branch.id, period: periodKey, sortBy: "name" });
+      if (items.length === 0) {
+        message.info(`No saved salaries in ${branch.name} for ${periodLabel}.`);
+        return;
+      }
+      const csv = buildPayrollCsv({
+        companyName: COMPANY.name,
+        branchName: branch.name,
+        periodLabel,
+        rows: items.map(({ employee, ...record }) => ({
+          employee,
+          employeeTypeName: typeName(record.employeeType),
+          record,
+        })),
+      });
+      // e.g. payroll-Dambulla-December-2026.csv
+      downloadCsv(csv, `payroll-${branch.name.trim().replace(/[^\w-]+/g, "-")}-${periodLabel.replace(/\s+/g, "-")}.csv`);
+      message.success(`Exported payroll for ${items.length} employee${items.length === 1 ? "" : "s"} (${branch.name}, ${periodLabel}).`);
+    } catch (err) {
+      message.error(errorMessage(err, "Could not export the payroll."));
+    } finally {
+      setExportingPayroll(false);
+    }
+  };
+
+  const finishExport = (error?: unknown) => {
+    const count = bulkExport?.sheets.length ?? 0;
+    setBulkExport(null);
+    setExportState({ loading: false, done: 0, total: 0 });
+    if (error) message.error("Could not create the pay sheets PDF. Please try again.");
+    else message.success(`Downloaded ${count} pay sheet${count === 1 ? "" : "s"} for ${branch?.name} (${periodLabel}).`);
+  };
 
   return (
     <div className="space-y-5">
@@ -263,7 +349,7 @@ export const SalariesFeature = () => {
             value={period}
             onChange={changePeriod}
             format="MMMM YYYY"
-            disabledDate={(d) => d.isAfter(dayjs(), "month")}
+            disabledDate={(d) => !isPeriodAllowed(d)}
             className="!w-48"
           />
         }
@@ -383,14 +469,41 @@ export const SalariesFeature = () => {
                 </p>
               </div>
             </div>
-            <Input
-              allowClear
-              prefix={<SearchOutlined className="text-zinc-400" />}
-              placeholder="Search name, EPF, service no"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full sm:!w-72"
-            />
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <Input
+                allowClear
+                prefix={<SearchOutlined className="text-zinc-400" />}
+                placeholder="Search name, EPF, service no"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full sm:!w-72"
+              />
+              <Tooltip title={savedCount ? "Two pay sheets per A4 page, as one PDF" : "No saved salaries this month"}>
+                <Button
+                  type="primary"
+                  icon={<DownloadOutlined />}
+                  loading={exportState.loading}
+                  disabled={!savedCount}
+                  onClick={exportAllPaySheets}
+                >
+                  {exportState.loading && exportState.total
+                    ? `Exporting ${exportState.done}/${exportState.total}...`
+                    : "Export all pay sheets"}
+                </Button>
+              </Tooltip>
+              <Tooltip title={savedCount ? "Every salary detail for the month, as a CSV for Excel" : "No saved salaries this month"}>
+                <Button
+                  color="green"
+                  variant="solid"
+                  icon={<FileExcelOutlined />}
+                  loading={exportingPayroll}
+                  disabled={!savedCount}
+                  onClick={exportPayrollCsv}
+                >
+                  Export payroll
+                </Button>
+              </Tooltip>
+            </div>
           </div>
 
           <div className="mt-5">
@@ -445,6 +558,15 @@ export const SalariesFeature = () => {
         onEdit={() => setModal("form")}
         editDisabledReason={active ? editBlockedReason(active) : null}
       />
+      {bulkExport ? (
+        <BulkPaySheetExport
+          sheets={bulkExport.sheets}
+          periodLabel={periodLabel}
+          fileName={bulkExport.fileName}
+          onProgress={(done, total) => setExportState({ loading: true, done, total })}
+          onDone={finishExport}
+        />
+      ) : null}
       <PaySheetModal
         open={modal === "paysheet"}
         employee={active?.employee ?? null}

@@ -159,3 +159,27 @@ body {
     margin-top: 10px !important;
   }
 }
+
+/* Pay sheets in the "Export all pay sheets" PDF (two per A4 page): tighter
+   rows, like the print layout above, so each sheet fits half a page. */
+.payslip-compact {
+  padding: 16px !important;
+}
+.payslip-compact .py-2\.5 {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+}
+.payslip-compact .py-4 {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+.payslip-compact .py-3 {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+.payslip-compact .mt-10 {
+  margin-top: 24px !important;
+}
+.payslip-compact .mt-6 {
+  margin-top: 8px !important;
+}

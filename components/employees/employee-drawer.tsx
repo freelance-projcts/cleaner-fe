@@ -108,11 +108,12 @@ export const EmployeeDrawer = ({
       onClose={onClose}
       destroyOnHidden
       footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Cancel</Button>
+        // Left-aligned so the hosting badge in the bottom-right corner can't cover the buttons.
+        <div className="flex justify-start gap-2">
           <Button type="primary" loading={submitting} disabled={noBranches || noTypes} onClick={form.submit}>
             {isEdit ? "Save changes" : "Add employee"}
           </Button>
+          <Button onClick={onClose}>Cancel</Button>
         </div>
       }
     >

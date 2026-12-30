@@ -2,7 +2,7 @@
 // calculated amount, a totals row, and a title block - opens in Excel.
 
 import type { Salary } from "@/lib/api/salaries";
-import { calculateSalary } from "@/lib/salary";
+import { calculateSalary, withoutDeepCleaning } from "@/lib/salary";
 
 export type PayrollRow = {
   employee: { epfNo: string; serviceNo: string; name: string };
@@ -68,21 +68,8 @@ const COLUMNS: Column[] = [
   { title: "Employer ETF", kind: "money", value: (_, s) => s.etfEmployer },
 ];
 
-/**
- * The salary as the payroll shows it: without deep cleaning. Deep cleaning pay
- * is added after EPF, so gross, EPF and employer EPF/ETF are unchanged; only
- * total earnings and net salary drop by the deep cleaning pay. (The app, pay
- * sheets and saved salaries still include it.)
- */
-const payrollCalc = (record: Salary): Calc => {
-  const s = calculateSalary(record.dailyRate, record.rules, record);
-  const round2 = (n: number) => Math.round(n * 100) / 100;
-  return {
-    ...s,
-    totalBeforeDeductions: round2(s.totalBeforeDeductions - s.deepCleaningPay),
-    netSalary: round2(s.netSalary - s.deepCleaningPay),
-  };
-};
+/** The salary as the payroll shows it: without deep cleaning (see withoutDeepCleaning). */
+const payrollCalc = (record: Salary): Calc => withoutDeepCleaning(calculateSalary(record.dailyRate, record.rules, record));
 
 /** Quotes a CSV field when it needs it. */
 const field = (v: string | number) => {

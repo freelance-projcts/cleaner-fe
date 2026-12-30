@@ -158,6 +158,18 @@ export const calculateSalary = (dailyRate: number, r: SalaryRules, d: SalaryInpu
 
 export type SalaryCalculation = ReturnType<typeof calculateSalary>;
 
+/**
+ * The salary as the pay sheet and payroll show it (for audit): without deep
+ * cleaning. Deep cleaning pay is added after EPF, so gross, EPF and employer
+ * EPF/ETF are unchanged; only total earnings and net salary drop by it.
+ * The form, salary details and saved salaries still include it.
+ */
+export const withoutDeepCleaning = (s: SalaryCalculation): SalaryCalculation => ({
+  ...s,
+  totalBeforeDeductions: round2(s.totalBeforeDeductions - s.deepCleaningPay),
+  netSalary: round2(s.netSalary - s.deepCleaningPay),
+});
+
 /** "× 1.5", "÷ 2" style labels for the rules, e.g. mult(1.5) -> "1.5". */
 export const fmtNum = (n: number) => String(Number(n.toFixed(4)));
 /** 0.08 -> "8%". */

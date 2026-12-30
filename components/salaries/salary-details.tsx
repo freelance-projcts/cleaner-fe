@@ -7,7 +7,7 @@ import { type Ref, useEffect, useRef, useState } from "react";
 import { COMPANY } from "@/constants/company";
 import type { Salary, SalaryEmployee } from "@/lib/api/salaries";
 import { formatDateTime } from "@/lib/format";
-import { calculateSalary, fmtNum, fmtPct, formatLKR } from "@/lib/salary";
+import { calculateSalary, fmtNum, fmtPct, formatLKR, withoutDeepCleaning } from "@/lib/salary";
 
 import { type Lang, localizePeriod, multilingual, SalaryLangToggle, type SalaryLang, useSalaryLang } from "./salary-lang";
 
@@ -282,12 +282,16 @@ const Line = ({ t, label, value, qty, unit = "days", rate, how, withRates }: Lin
 
 /**
  * Recalculated from the salary's own snapshot (rate + rules), so it always
- * matches what was saved. withRates (pay sheet) adds Days/Hours and Day wage
- * columns; OT rows show their hours and hourly rate there.
+ * matches what was saved. The pay sheet (paySheet) adds Days/Hours and Day
+ * wage columns - OT rows show their hours and hourly rate there - and, like the
+ * payroll, leaves deep cleaning out (audit), so its earnings and net salary
+ * are without deep cleaning pay.
  */
-const Breakdown = ({ record, t, withRates = false }: { record: Salary; t: Text; withRates?: boolean }) => {
+const Breakdown = ({ record, t, paySheet = false }: { record: Salary; t: Text; paySheet?: boolean }) => {
   const r = record.rules;
-  const s = calculateSalary(record.dailyRate, r, record);
+  const full = calculateSalary(record.dailyRate, r, record);
+  const s = paySheet ? withoutDeepCleaning(full) : full;
+  const withRates = paySheet;
   const basicX = (m: number) => `${t.basic} × ${fmtNum(m)}`;
   const line = { t, withRates };
   return (
@@ -373,14 +377,16 @@ const Breakdown = ({ record, t, withRates = false }: { record: Salary; t: Text; 
           how={basicX(r.leaveDayMultiplier)}
           value={s.leavePay}
         />
-        <Line
-          {...line}
-          label={t.deepCleaningDays}
-          qty={record.deepCleaningDays}
-          rate={s.deepCleaningRate}
-          how={basicX(r.deepCleaningMultiplier)}
-          value={s.deepCleaningPay}
-        />
+        {paySheet ? null : (
+          <Line
+            {...line}
+            label={t.deepCleaningDays}
+            qty={record.deepCleaningDays}
+            rate={s.deepCleaningRate}
+            how={basicX(r.deepCleaningMultiplier)}
+            value={s.deepCleaningPay}
+          />
+        )}
         <Line
           {...line}
           label={t.ot1}
@@ -605,7 +611,7 @@ const PaySheet = ({ employee, branch, record, employeeTypeName, periodLabel, cla
         ))}
       </div>
 
-      <Breakdown record={record} t={t} withRates />
+      <Breakdown record={record} t={t} paySheet />
 
       <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-zinc-500">
         <div className="border-t border-zinc-300 pt-2">{t.preparedBy}</div>

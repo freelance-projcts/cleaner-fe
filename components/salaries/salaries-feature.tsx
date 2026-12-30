@@ -39,7 +39,7 @@ import { errorMessage, showTotal } from "@/lib/format";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import { buildPayrollCsv, downloadCsv } from "@/lib/payroll-csv";
 import { QUERY_KEYS } from "@/lib/query-keys";
-import { calculateSalary, formatLKR, type SalaryInput, type SalaryRules } from "@/lib/salary";
+import { calculateSalary, formatLKR, type SalaryInput, type SalaryRules, withoutDeepCleaning } from "@/lib/salary";
 
 type ModalKind = "form" | "view" | "paysheet" | null;
 
@@ -162,6 +162,15 @@ export const SalariesFeature = () => {
     },
   });
 
+  /** Deep cleaning pay for a row's saved salary (null when there's no salary). */
+  const deepCleaningPay = (row: SalaryRow) =>
+    row.salary ? calculateSalary(row.salary.dailyRate, row.salary.rules, row.salary).deepCleaningPay : null;
+  /** Net salary without deep cleaning - what the pay sheet and payroll show. */
+  const netWithoutDeepCleaning = (row: SalaryRow) =>
+    row.salary
+      ? withoutDeepCleaning(calculateSalary(row.salary.dailyRate, row.salary.rules, row.salary)).netSalary
+      : null;
+
   const columns: TableProps<SalaryRow>["columns"] = [
     {
       title: "EPF No",
@@ -203,6 +212,30 @@ export const SalariesFeature = () => {
             Not added
           </Tag>
         ),
+    },
+    {
+      title: "Salary without deep cleaning",
+      key: "netWithoutDeepCleaning",
+      align: "right",
+      sorter: (a, b) => (netWithoutDeepCleaning(a) ?? -1) - (netWithoutDeepCleaning(b) ?? -1),
+      render: (_, r) => {
+        const v = netWithoutDeepCleaning(r);
+        return v === null ? <span className="text-zinc-400">-</span> : <span className="tabular-nums">{formatLKR(v)}</span>;
+      },
+    },
+    {
+      title: "Deep cleaning",
+      key: "deepCleaningPay",
+      align: "right",
+      sorter: (a, b) => (deepCleaningPay(a) ?? -1) - (deepCleaningPay(b) ?? -1),
+      render: (_, r) => {
+        const v = deepCleaningPay(r);
+        return v === null ? (
+          <span className="text-zinc-400">-</span>
+        ) : (
+          <span className={`tabular-nums ${v ? "text-zinc-700" : "text-zinc-400"}`}>{formatLKR(v)}</span>
+        );
+      },
     },
     {
       title: "Final Salary",

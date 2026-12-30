@@ -33,11 +33,11 @@ const COLUMNS: Column[] = [
   { title: "Basic pay", kind: "money", value: (_, s) => s.normalPay },
   { title: "Worked poya days", kind: "count", value: (r) => r.record.poyaDays },
   { title: "Poya pay", kind: "money", value: (_, s) => s.poyaPay },
-  { title: "Extra poya days", kind: "count", value: (r) => r.record.extraPoyaDays },
-  { title: "Extra poya pay", kind: "money", value: (_, s) => s.extraPoyaPay },
+  { title: "Poya day allowance (days)", kind: "count", value: (r) => r.record.extraPoyaDays },
+  { title: "Poya day allowance", kind: "money", value: (_, s) => s.extraPoyaPay },
   { title: "Worked Sundays", kind: "count", value: (r) => r.record.sundayDays },
   { title: "Sunday pay", kind: "money", value: (_, s) => s.sundayPay },
-  { title: "Worked mercantile holidays", kind: "count", value: (r) => r.record.mercantileDays },
+  { title: "Mercantile holidays", kind: "count", value: (r) => r.record.mercantileDays },
   { title: "Mercantile holiday pay", kind: "money", value: (_, s) => s.mercantilePay },
   { title: "Company holidays", kind: "count", value: (r) => r.record.companyHolidayDays },
   { title: "Company holiday pay", kind: "money", value: (_, s) => s.companyHolidayPay },
@@ -55,11 +55,11 @@ const COLUMNS: Column[] = [
   { title: "Incentive", kind: "money", value: (r) => r.record.incentive },
   { title: "Allowance", kind: "money", value: (r) => r.record.allowance },
   { title: "Arrears", kind: "money", value: (r) => r.record.arrears },
-  { title: "Bypart", kind: "money", value: (r) => r.record.bypart },
+  { title: "Boi pass", kind: "money", value: (r) => r.record.bypart },
   { title: "Total earnings", kind: "money", value: (_, s) => s.totalBeforeDeductions },
   { title: "Welfare", kind: "money", value: (r) => r.record.welfareDeduction },
   { title: "Advance", kind: "money", value: (r) => r.record.advanceDeduction },
-  { title: "Shantha Stores", kind: "money", value: (r) => r.record.shanthaStoresDeduction, hideWhenEmpty: true },
+  { title: "Late deduction", kind: "money", value: (r) => r.record.lateDeduction ?? 0, hideWhenEmpty: true },
   { title: "Singer", kind: "money", value: (r) => r.record.singerDeduction, hideWhenEmpty: true },
   { title: "Other deduction", kind: "money", value: (r) => r.record.otherDeduction ?? 0 },
   { title: "Total deductions", kind: "money", value: (_, s) => s.totalDeductions },
@@ -110,7 +110,7 @@ export const buildPayrollCsv = ({
   rows: PayrollRow[];
 }) => {
   const calcs = rows.map((row) => payrollCalc(row.record));
-  // e.g. no Shantha Stores or Singer deductions this month: drop those columns.
+  // e.g. no late or Singer deductions this month: drop those columns.
   const columns = COLUMNS.filter(
     (c) => !c.hideWhenEmpty || rows.some((row, i) => Number(c.value(row, calcs[i])) !== 0),
   );

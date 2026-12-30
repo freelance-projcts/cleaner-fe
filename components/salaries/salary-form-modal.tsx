@@ -40,10 +40,10 @@ const TEXT = {
     enterZero: "Enter 0 if none.",
     workedDaysPlaceholder: "e.g. 26",
     poyaDays: "Worked poya days",
-    extraPoyaDays: "Extra poya days",
+    extraPoyaDays: "Poya day allowance",
     sundayDays: "Worked Sundays",
     deepCleaningDays: "Deep cleaning days",
-    mercantileDays: "Worked mercantile holidays",
+    mercantileDays: "Mercantile holidays",
     companyHolidayDays: "Company holidays",
     leaveDays: "Worked leave days",
     ot1: "OT1",
@@ -54,11 +54,11 @@ const TEXT = {
     incentive: "Incentive",
     allowance: "Allowance",
     arrears: "Arrears",
-    bypart: "Bypart",
+    bypart: "Boi pass",
     deductions: "Deductions",
     welfare: "Welfare",
     advance: "Advance",
-    shanthaStores: "Shantha Stores",
+    lateDeduction: "Late deduction",
     singer: "Singer",
     otherDeduction: "Other deduction",
     perDay: "/ day",
@@ -70,7 +70,7 @@ const TEXT = {
     calculation: "Calculation",
     calcDays: "days",
     calcPoya: "poya",
-    calcExtraPoya: "extra poya",
+    calcExtraPoya: "poya day allowance",
     calcSundays: "Sundays",
     calcMercantile: "mercantile",
     calcCompanyHolidays: "company holidays",
@@ -106,10 +106,10 @@ const TEXT = {
     enterZero: "නොමැති නම් 0 ඇතුළත් කරන්න.",
     workedDaysPlaceholder: "උදා. 26",
     poyaDays: "වැඩ කළ පෝය දින",
-    extraPoyaDays: "අමතර පෝය දින",
+    extraPoyaDays: "පෝය දින දීමනාව",
     sundayDays: "වැඩ කළ ඉරිදා දින",
     deepCleaningDays: "ගැඹුරු පිරිසිදු කිරීමේ දින",
-    mercantileDays: "වැඩ කළ වෙළඳ නිවාඩු දින",
+    mercantileDays: "වෙළඳ නිවාඩු දින",
     companyHolidayDays: "සමාගම් නිවාඩු දින",
     leaveDays: "වැඩ කළ නිවාඩු දින",
     ot1: "අතිකාල1",
@@ -120,11 +120,11 @@ const TEXT = {
     incentive: "දිරි දීමනාව",
     allowance: "දීමනාව",
     arrears: "හිඟ මුදල්",
-    bypart: "බයිපාට්",
+    bypart: "බොයි පාස්",
     deductions: "අඩු කිරීම්",
     welfare: "සුභසාධන",
     advance: "අත්තිකාරම්",
-    shanthaStores: "ශාන්ත ස්ටෝර්ස්",
+    lateDeduction: "ප්‍රමාද අඩු කිරීම",
     singer: "සිංගර්",
     otherDeduction: "වෙනත් අඩු කිරීම්",
     perDay: "/ දිනකට",
@@ -136,7 +136,7 @@ const TEXT = {
     calculation: "ගණනය කිරීම",
     calcDays: "දින",
     calcPoya: "පෝය",
-    calcExtraPoya: "අමතර පෝය",
+    calcExtraPoya: "පෝය දින දීමනාව",
     calcSundays: "ඉරිදා",
     calcMercantile: "වෙළඳ නිවාඩු",
     calcCompanyHolidays: "සමාගම් නිවාඩු",
@@ -210,12 +210,12 @@ export const SalaryFormModal = ({
   const bypart = Form.useWatch("bypart", form) ?? 0;
   const welfareDeduction = Form.useWatch("welfareDeduction", form) ?? 0;
   const advanceDeduction = Form.useWatch("advanceDeduction", form) ?? 0;
-  const shanthaStoresDeduction = Form.useWatch("shanthaStoresDeduction", form) ?? 0;
+  const lateDeduction = Form.useWatch("lateDeduction", form) ?? 0;
   const singerDeduction = Form.useWatch("singerDeduction", form) ?? 0;
   const otherDeduction = Form.useWatch("otherDeduction", form) ?? 0;
   const ot1Hours = Form.useWatch("ot1Hours", form) ?? 0;
   const ot2Hours = Form.useWatch("ot2Hours", form) ?? 0;
-  const s = calculateSalary(dailyRate, rules, { workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, shanthaStoresDeduction, singerDeduction, otherDeduction, ot1Hours, ot2Hours });
+  const s = calculateSalary(dailyRate, rules, { workedDays, poyaDays, extraPoyaDays, sundayDays, leaveDays, mercantileDays, companyHolidayDays, deepCleaningDays, nightShiftDays, incentive, allowance, arrears, bypart, welfareDeduction, advanceDeduction, lateDeduction, singerDeduction, otherDeduction, ot1Hours, ot2Hours });
 
   useEffect(() => {
     if (!open) return;
@@ -237,7 +237,7 @@ export const SalaryFormModal = ({
             bypart: record.bypart,
             welfareDeduction: record.welfareDeduction,
             advanceDeduction: record.advanceDeduction,
-            shanthaStoresDeduction: record.shanthaStoresDeduction,
+            lateDeduction: record.lateDeduction ?? 0,
             singerDeduction: record.singerDeduction,
             otherDeduction: record.otherDeduction ?? 0,
             ot1Hours: record.ot1Hours,
@@ -324,7 +324,7 @@ export const SalaryFormModal = ({
               bypart: values.bypart ?? 0,
               welfareDeduction: values.welfareDeduction ?? 0,
               advanceDeduction: values.advanceDeduction ?? 0,
-              shanthaStoresDeduction: values.shanthaStoresDeduction ?? 0,
+              lateDeduction: values.lateDeduction ?? 0,
               singerDeduction: values.singerDeduction ?? 0,
               otherDeduction: values.otherDeduction ?? 0,
               ot1Hours: values.ot1Hours ?? 0,
@@ -478,7 +478,7 @@ export const SalaryFormModal = ({
               [
                 ["welfareDeduction", t.welfare],
                 ["advanceDeduction", t.advance],
-                ["shanthaStoresDeduction", t.shanthaStores],
+                ["lateDeduction", t.lateDeduction],
                 ["singerDeduction", t.singer],
                 ["otherDeduction", t.otherDeduction],
               ] as const
@@ -608,7 +608,7 @@ export const SalaryFormModal = ({
             [
               ["welfare", t.welfare, welfareDeduction],
               ["advance", t.advance, advanceDeduction],
-              ["shanthaStores", t.shanthaStores, shanthaStoresDeduction],
+              ["late", t.lateDeduction, lateDeduction],
               ["singer", t.singer, singerDeduction],
               ["other", t.otherDeduction, otherDeduction],
             ] as const

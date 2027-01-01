@@ -50,7 +50,8 @@ export type SalaryInput = {
   /** Deductions (Rs.), taken off at the end. */
   welfareDeduction: number;
   advanceDeduction: number;
-  shanthaStoresDeduction: number;
+  /** Late arrival deduction. */
+  lateDeduction: number;
   singerDeduction: number;
   otherDeduction: number;
 };
@@ -72,7 +73,7 @@ export const EMPTY_SALARY_INPUT: Omit<SalaryInput, "workedDays"> = {
   bypart: 0,
   welfareDeduction: 0,
   advanceDeduction: 0,
-  shanthaStoresDeduction: 0,
+  lateDeduction: 0,
   singerDeduction: 0,
   otherDeduction: 0,
 };
@@ -85,7 +86,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Gross    = basic x worked days + poya, extra poya, Sunday, mercantile, company holiday and night shift pay
  * EPF      = epfEmployeeRate x gross
  * Earnings = gross - EPF + leave pay + deep cleaning pay + OT1 + OT2 + incentive + allowance + arrears + bypart
- * Net      = earnings - (welfare + advance + Shantha Stores + Singer + Other)
+ * Net      = earnings - (welfare + advance + Late + Singer + Other)
  * Employer EPF/ETF are shown for information only (not added to salary).
  */
 export const calculateSalary = (dailyRate: number, r: SalaryRules, d: SalaryInput) => {
@@ -117,10 +118,10 @@ export const calculateSalary = (dailyRate: number, r: SalaryRules, d: SalaryInpu
   const totalBeforeDeductions = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart,
   );
-  const totalDeductions = round2(d.welfareDeduction + d.advanceDeduction + d.shanthaStoresDeduction + d.singerDeduction + d.otherDeduction);
+  const totalDeductions = round2(d.welfareDeduction + d.advanceDeduction + d.lateDeduction + d.singerDeduction + d.otherDeduction);
   const netSalary = round2(
     afterEpf + leavePay + deepCleaningPay + ot1Pay + ot2Pay + d.incentive + d.allowance + d.arrears + d.bypart -
-      d.welfareDeduction - d.advanceDeduction - d.shanthaStoresDeduction - d.singerDeduction - d.otherDeduction,
+      d.welfareDeduction - d.advanceDeduction - d.lateDeduction - d.singerDeduction - d.otherDeduction,
   );
   return {
     normalPay,
@@ -156,6 +157,18 @@ export const calculateSalary = (dailyRate: number, r: SalaryRules, d: SalaryInpu
 };
 
 export type SalaryCalculation = ReturnType<typeof calculateSalary>;
+
+/**
+ * The salary as the pay sheet and payroll show it (for audit): without deep
+ * cleaning. Deep cleaning pay is added after EPF, so gross, EPF and employer
+ * EPF/ETF are unchanged; only total earnings and net salary drop by it.
+ * The form, salary details and saved salaries still include it.
+ */
+export const withoutDeepCleaning = (s: SalaryCalculation): SalaryCalculation => ({
+  ...s,
+  totalBeforeDeductions: round2(s.totalBeforeDeductions - s.deepCleaningPay),
+  netSalary: round2(s.netSalary - s.deepCleaningPay),
+});
 
 /** "× 1.5", "÷ 2" style labels for the rules, e.g. mult(1.5) -> "1.5". */
 export const fmtNum = (n: number) => String(Number(n.toFixed(4)));

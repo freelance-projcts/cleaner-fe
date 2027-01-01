@@ -7,7 +7,7 @@ import { type Ref, useEffect, useRef, useState } from "react";
 import { COMPANY } from "@/constants/company";
 import type { Salary, SalaryEmployee } from "@/lib/api/salaries";
 import { formatDateTime } from "@/lib/format";
-import { calculateSalary, fmtNum, fmtPct, formatLKR } from "@/lib/salary";
+import { calculateSalary, fmtNum, fmtPct, formatLKR, withoutDeepCleaning } from "@/lib/salary";
 
 import { type Lang, localizePeriod, multilingual, SalaryLangToggle, type SalaryLang, useSalaryLang } from "./salary-lang";
 
@@ -44,11 +44,15 @@ const TEXT = {
     hours: "hours",
     basic: "basic",
     fixedAmount: "Fixed amount",
+    colDescription: "Description",
+    colQty: "Days · Hours",
+    colDayWage: "Day wage",
+    colAmount: "Amount",
     workedDays: "Worked days",
     poyaDays: "Worked poya days",
-    extraPoyaDays: "Extra poya days",
+    extraPoyaDays: "Poya day allowance",
     sundayDays: "Worked Sundays",
-    mercantileDays: "Worked mercantile holidays",
+    mercantileDays: "Mercantile holidays",
     companyHolidayDays: "Company holidays",
     nightShiftDays: "Night shift days",
     grossSalary: "Gross salary",
@@ -62,11 +66,11 @@ const TEXT = {
     incentive: "Incentive",
     allowance: "Allowance",
     arrears: "Arrears",
-    bypart: "Bypart",
+    bypart: "Boi pass",
     totalEarnings: "Total earnings",
     welfare: "Welfare",
     advance: "Advance",
-    shanthaStores: "Shantha Stores",
+    lateDeduction: "Late deduction",
     singer: "Singer",
     otherDeduction: "Other deduction",
     netSalary: "Net salary",
@@ -103,11 +107,15 @@ const TEXT = {
     hours: "පැය",
     basic: "මූලික",
     fixedAmount: "ස්ථාවර මුදල",
+    colDescription: "විස්තරය",
+    colQty: "දින · පැය",
+    colDayWage: "දින වැටුප",
+    colAmount: "මුදල",
     workedDays: "වැඩ කළ දින",
     poyaDays: "වැඩ කළ පෝය දින",
-    extraPoyaDays: "අමතර පෝය දින",
+    extraPoyaDays: "පෝය දින දීමනාව",
     sundayDays: "වැඩ කළ ඉරිදා දින",
-    mercantileDays: "වැඩ කළ වෙළඳ නිවාඩු දින",
+    mercantileDays: "වෙළඳ නිවාඩු දින",
     companyHolidayDays: "සමාගම් නිවාඩු දින",
     nightShiftDays: "රාත්‍රී සේවා දින",
     grossSalary: "දළ වැටුප",
@@ -121,11 +129,11 @@ const TEXT = {
     incentive: "දිරි දීමනාව",
     allowance: "දීමනාව",
     arrears: "හිඟ මුදල්",
-    bypart: "බයිපාට්",
+    bypart: "බොයි පාස්",
     totalEarnings: "මුළු ඉපැයීම්",
     welfare: "සුභසාධන",
     advance: "අත්තිකාරම්",
-    shanthaStores: "ශාන්ත ස්ටෝර්ස්",
+    lateDeduction: "ප්‍රමාද අඩු කිරීම",
     singer: "සිංගර්",
     otherDeduction: "වෙනත් අඩු කිරීම්",
     netSalary: "ශුද්ධ වැටුප",
@@ -162,11 +170,15 @@ const TEXT = {
     hours: "மணித்தியாலங்கள்",
     basic: "அடிப்படை",
     fixedAmount: "நிலையான தொகை",
+    colDescription: "விவரம்",
+    colQty: "நாட்கள் · மணி",
+    colDayWage: "நாள் கூலி",
+    colAmount: "தொகை",
     workedDays: "வேலை செய்த நாட்கள்",
     poyaDays: "வேலை செய்த போயா நாட்கள்",
-    extraPoyaDays: "கூடுதல் போயா நாட்கள்",
+    extraPoyaDays: "போயா நாள் கொடுப்பனவு",
     sundayDays: "வேலை செய்த ஞாயிற்றுக்கிழமைகள்",
-    mercantileDays: "வேலை செய்த வர்த்தக விடுமுறைகள்",
+    mercantileDays: "வர்த்தக விடுமுறைகள்",
     companyHolidayDays: "நிறுவன விடுமுறைகள்",
     nightShiftDays: "இரவுப் பணி நாட்கள்",
     grossSalary: "மொத்தச் சம்பளம்",
@@ -180,11 +192,11 @@ const TEXT = {
     incentive: "ஊக்கத்தொகை",
     allowance: "கொடுப்பனவு",
     arrears: "நிலுவைத் தொகை",
-    bypart: "பைபார்ட்",
+    bypart: "போய் பாஸ்",
     totalEarnings: "மொத்த வருமானம்",
     welfare: "நலன்புரி",
     advance: "முற்பணம்",
-    shanthaStores: "சாந்த ஸ்டோர்ஸ்",
+    lateDeduction: "தாமதக் கழிவு",
     singer: "சிங்கர்",
     otherDeduction: "ஏனைய கழிவுகள்",
     netSalary: "நிகரச் சம்பளம்",
@@ -217,65 +229,133 @@ export const SalaryStatusTag = ({ status, lang = "en" }: { status: Salary["statu
     </Tag>
   );
 
-const Line = ({ label, detail, value }: { label: string; detail: string; value: number }) => (
-  <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
-    <span className="text-zinc-600">
-      {label}
-      <span className="block text-xs text-zinc-400">{detail}</span>
-    </span>
-    <span className="self-center whitespace-nowrap tabular-nums text-zinc-900">{formatLKR(value)}</span>
-  </div>
-);
+/** Pay sheet column layout: description | days or hours | day wage (or hourly rate) | amount. */
+const RATE_GRID = "grid grid-cols-[minmax(0,1fr)_4.5rem_7.5rem_7.5rem] items-center gap-x-3";
 
-/** Recalculated from the salary's own snapshot (rate + rules), so it always matches what was saved. */
-const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
+type LineProps = {
+  t: Text;
+  label: string;
+  value: number;
+  /** Days or hours worked; leave out for a fixed amount. */
+  qty?: number;
+  unit?: "days" | "hours";
+  /** Pay per day (or per hour for OT). */
+  rate?: number;
+  /** How the rate is worked out, e.g. "basic × 1.5". */
+  how?: string;
+  /** Show days/hours and the day wage in their own columns (pay sheet). */
+  withRates?: boolean;
+};
+
+const Line = ({ t, label, value, qty, unit = "days", rate, how, withRates }: LineProps) => {
+  const fixed = qty === undefined || rate === undefined;
+  if (withRates) {
+    return (
+      <div className={`${RATE_GRID} px-4 py-2.5 text-sm`}>
+        <span className="text-zinc-600">
+          {label}
+          {how || fixed ? <span className="block text-xs text-zinc-400">{fixed ? t.fixedAmount : how}</span> : null}
+        </span>
+        <span className="text-right tabular-nums text-zinc-700">
+          {fixed ? "" : unit === "hours" ? `${fmtNum(qty)} h` : fmtNum(qty)}
+        </span>
+        <span className="whitespace-nowrap text-right tabular-nums text-zinc-700">
+          {fixed ? "" : unit === "hours" ? `${formatLKR(rate)} /h` : formatLKR(rate)}
+        </span>
+        <span className="whitespace-nowrap text-right tabular-nums text-zinc-900">{formatLKR(value)}</span>
+      </div>
+    );
+  }
+  const detail = fixed
+    ? t.fixedAmount
+    : `${qty} ${unit === "hours" ? t.hours : t.days} × ${formatLKR(rate)}${how ? ` (${how})` : ""}`;
+  return (
+    <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
+      <span className="text-zinc-600">
+        {label}
+        <span className="block text-xs text-zinc-400">{detail}</span>
+      </span>
+      <span className="self-center whitespace-nowrap tabular-nums text-zinc-900">{formatLKR(value)}</span>
+    </div>
+  );
+};
+
+/**
+ * Recalculated from the salary's own snapshot (rate + rules), so it always
+ * matches what was saved. The pay sheet (paySheet) adds Days/Hours and Day
+ * wage columns - OT rows show their hours and hourly rate there - and, like the
+ * payroll, leaves deep cleaning out (audit), so its earnings and net salary
+ * are without deep cleaning pay.
+ */
+const Breakdown = ({ record, t, paySheet = false }: { record: Salary; t: Text; paySheet?: boolean }) => {
   const r = record.rules;
-  const s = calculateSalary(record.dailyRate, r, record);
-  const days = (n: number, rate: number, how: string) => `${n} ${t.days} × ${formatLKR(rate)} (${how})`;
+  const full = calculateSalary(record.dailyRate, r, record);
+  const s = paySheet ? withoutDeepCleaning(full) : full;
+  const withRates = paySheet;
+  const basicX = (m: number) => `${t.basic} × ${fmtNum(m)}`;
+  const line = { t, withRates };
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-200">
       <div className="divide-y divide-zinc-100">
+        {withRates ? (
+          <div className={`${RATE_GRID} bg-zinc-50 px-4 py-2 text-[0.6875rem] font-semibold text-zinc-500`}>
+            <span>{t.colDescription}</span>
+            <span className="text-right">{t.colQty}</span>
+            <span className="text-right">{t.colDayWage}</span>
+            <span className="text-right">{t.colAmount}</span>
+          </div>
+        ) : null}
+        <Line {...line} label={t.workedDays} qty={record.workedDays} rate={record.dailyRate} value={s.normalPay} />
         <Line
-          label={t.workedDays}
-          detail={`${record.workedDays} ${t.days} × ${formatLKR(record.dailyRate)}`}
-          value={s.normalPay}
-        />
-        <Line
+          {...line}
           label={t.poyaDays}
-          detail={days(record.poyaDays, s.poyaRate, `${t.basic} × ${fmtNum(r.poyaDayMultiplier)}`)}
+          qty={record.poyaDays}
+          rate={s.poyaRate}
+          how={basicX(r.poyaDayMultiplier)}
           value={s.poyaPay}
         />
         <Line
+          {...line}
           label={t.extraPoyaDays}
-          detail={days(record.extraPoyaDays, s.extraPoyaRate, `${t.basic} × ${fmtNum(r.extraPoyaDayMultiplier)}`)}
+          qty={record.extraPoyaDays}
+          rate={s.extraPoyaRate}
+          how={basicX(r.extraPoyaDayMultiplier)}
           value={s.extraPoyaPay}
         />
         <Line
+          {...line}
           label={t.sundayDays}
-          detail={days(record.sundayDays, s.sundayRate, `${t.basic} × ${fmtNum(r.sundayMultiplier)}`)}
+          qty={record.sundayDays}
+          rate={s.sundayRate}
+          how={basicX(r.sundayMultiplier)}
           value={s.sundayPay}
         />
         <Line
+          {...line}
           label={t.mercantileDays}
-          detail={days(record.mercantileDays, s.mercantileRate, `${t.basic} × ${fmtNum(r.mercantileDayMultiplier)}`)}
+          qty={record.mercantileDays}
+          rate={s.mercantileRate}
+          how={basicX(r.mercantileDayMultiplier)}
           value={s.mercantilePay}
         />
         <Line
+          {...line}
           label={t.companyHolidayDays}
-          detail={days(
-            record.companyHolidayDays,
-            s.companyHolidayRate,
-            `${t.basic} × ${fmtNum(r.companyHolidayMultiplier)}`,
-          )}
+          qty={record.companyHolidayDays}
+          rate={s.companyHolidayRate}
+          how={basicX(r.companyHolidayMultiplier)}
           value={s.companyHolidayPay}
         />
         <Line
+          {...line}
           label={t.nightShiftDays}
-          detail={days(record.nightShiftDays, s.nightShiftRate, `${t.basic} ÷ ${fmtNum(r.nightShiftDivisor)}`)}
+          qty={record.nightShiftDays}
+          rate={s.nightShiftRate}
+          how={`${t.basic} ÷ ${fmtNum(r.nightShiftDivisor)}`}
           value={s.nightShiftPay}
         />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
-          <span>{t.grossSalary}</span>
+          <span className="paysheet-label">{t.grossSalary}</span>
           <span className="whitespace-nowrap tabular-nums">{formatLKR(s.dayPay)}</span>
         </div>
         <div className="flex justify-between gap-3 px-4 py-2.5 text-sm">
@@ -286,42 +366,58 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
           <span className="self-center whitespace-nowrap tabular-nums text-red-600">- {formatLKR(s.epf)}</span>
         </div>
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
-          <span>{t.afterEpf}</span>
+          <span className="paysheet-label">{t.afterEpf}</span>
           <span className="whitespace-nowrap tabular-nums">{formatLKR(s.afterEpf)}</span>
         </div>
         <Line
+          {...line}
           label={t.leaveDays}
-          detail={days(record.leaveDays, s.leaveRate, `${t.basic} × ${fmtNum(r.leaveDayMultiplier)}`)}
+          qty={record.leaveDays}
+          rate={s.leaveRate}
+          how={basicX(r.leaveDayMultiplier)}
           value={s.leavePay}
         />
+        {paySheet ? null : (
+          <Line
+            {...line}
+            label={t.deepCleaningDays}
+            qty={record.deepCleaningDays}
+            rate={s.deepCleaningRate}
+            how={basicX(r.deepCleaningMultiplier)}
+            value={s.deepCleaningPay}
+          />
+        )}
         <Line
-          label={t.deepCleaningDays}
-          detail={days(record.deepCleaningDays, s.deepCleaningRate, `${t.basic} × ${fmtNum(r.deepCleaningMultiplier)}`)}
-          value={s.deepCleaningPay}
-        />
-        <Line
+          {...line}
           label={t.ot1}
-          detail={`${record.ot1Hours} ${t.hours} × ${formatLKR(s.ot1Rate)} (${t.basic} ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot1Multiplier)})`}
+          qty={record.ot1Hours}
+          unit="hours"
+          rate={s.ot1Rate}
+          how={`${t.basic} ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot1Multiplier)}`}
           value={s.ot1Pay}
         />
         <Line
+          {...line}
           label={t.ot2}
-          detail={`${record.ot2Hours} ${t.hours} × ${formatLKR(s.ot2Rate)} (${t.basic} ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot2Multiplier)})`}
+          qty={record.ot2Hours}
+          unit="hours"
+          rate={s.ot2Rate}
+          how={`${t.basic} ÷ ${fmtNum(r.hoursPerDay)} × ${fmtNum(r.ot2Multiplier)}`}
           value={s.ot2Pay}
         />
-        <Line label={t.incentive} detail={t.fixedAmount} value={record.incentive} />
-        <Line label={t.allowance} detail={t.fixedAmount} value={record.allowance} />
-        <Line label={t.arrears} detail={t.fixedAmount} value={record.arrears} />
-        <Line label={t.bypart} detail={t.fixedAmount} value={record.bypart} />
+        <Line {...line} label={t.incentive} value={record.incentive} />
+        <Line {...line} label={t.allowance} value={record.allowance} />
+        <Line {...line} label={t.arrears} value={record.arrears} />
+        <Line {...line} label={t.bypart} value={record.bypart} />
         <div className="flex justify-between gap-3 bg-zinc-50 px-4 py-2.5 text-sm font-semibold">
-          <span>{t.totalEarnings}</span>
+          <span className="paysheet-label">{t.totalEarnings}</span>
           <span className="whitespace-nowrap tabular-nums">{formatLKR(s.totalBeforeDeductions)}</span>
         </div>
         {(
           [
             ["welfare", t.welfare, record.welfareDeduction],
             ["advance", t.advance, record.advanceDeduction],
-            ["shantha", t.shanthaStores, record.shanthaStoresDeduction],
+            ["late", t.lateDeduction, record.lateDeduction ?? 0],
             ["singer", t.singer, record.singerDeduction],
             ["other", t.otherDeduction, record.otherDeduction ?? 0],
           ] as const
@@ -333,7 +429,7 @@ const Breakdown = ({ record, t }: { record: Salary; t: Text }) => {
         ))}
       </div>
       <div className="flex items-center justify-between bg-ink px-5 py-4 text-white">
-        <span className="text-sm font-medium text-white/70">{t.netSalary}</span>
+        <span className="paysheet-label text-sm font-medium text-white/70">{t.netSalary}</span>
         <span className="font-display text-2xl font-bold whitespace-nowrap tabular-nums">{formatLKR(s.netSalary)}</span>
       </div>
       <div className="bg-zinc-50 px-4 py-3 text-sm">
@@ -515,7 +611,7 @@ const PaySheet = ({ employee, branch, record, employeeTypeName, periodLabel, cla
         ))}
       </div>
 
-      <Breakdown record={record} t={t} />
+      <Breakdown record={record} t={t} paySheet />
 
       <div className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-zinc-500">
         <div className="border-t border-zinc-300 pt-2">{t.preparedBy}</div>
@@ -604,8 +700,14 @@ export type BulkPaySheet = {
   employeeTypeName?: string | null;
 };
 
-/** Width each sheet is laid out at before capture; sets how large the text ends up in the PDF. */
+/**
+ * Width each sheet is first laid out at before capture. Each sheet is then
+ * widened (up to BULK_SHEET_MAX_WIDTH_PX) until its shape matches half an A4
+ * landscape page, so it fills the full width of its half instead of being a
+ * tall, narrow strip.
+ */
 const BULK_SHEET_WIDTH_PX = 600;
+const BULK_SHEET_MAX_WIDTH_PX = 1600;
 
 /**
  * Renders every pay sheet off-screen, captures each one as an image and saves
@@ -652,6 +754,16 @@ export const BulkPaySheetExport = ({
         for (let i = 0; i < list.length; i++) {
           const node = list[i];
           if (!node) continue;
+          // Widen the sheet until it is no taller (relative to its width) than its half of the page.
+          const holder = node.parentElement;
+          if (holder) {
+            let width = BULK_SHEET_WIDTH_PX;
+            holder.style.width = `${width}px`;
+            while (node.offsetHeight / node.offsetWidth > slotH / slotW && width < BULK_SHEET_MAX_WIDTH_PX) {
+              width += 40;
+              holder.style.width = `${width}px`;
+            }
+          }
           const slot = i % 2;
           if (i > 0 && slot === 0) pdf.addPage();
           if (slot === 0 && i + 1 < list.length) {

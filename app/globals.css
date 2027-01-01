@@ -183,3 +183,14 @@ body {
 .payslip-compact .mt-6 {
   margin-top: 8px !important;
 }
+
+/* Bold row labels on the pay sheet (Gross salary, Total earnings, Net salary...)
+   stay on one line. The PDF capture keeps each label at the width it had on
+   screen but can draw bold Sinhala/Tamil a little wider, so a label that wraps
+   there spills over the next row. Each of these rows has only the amount on
+   the far right, so there is room for the label to run long. */
+.payslip-print .paysheet-label,
+.payslip-compact .paysheet-label {
+  white-space: nowrap;
+}
+

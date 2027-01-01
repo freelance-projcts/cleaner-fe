@@ -2,7 +2,7 @@
 // calculated amount, a totals row, and a title block - opens in Excel.
 
 import type { Salary } from "@/lib/api/salaries";
-import { calculateSalary } from "@/lib/salary";
+import { calculateSalary, withoutDeepCleaning } from "@/lib/salary";
 
 export type PayrollRow = {
   employee: { epfNo: string; serviceNo: string; name: string };
@@ -33,11 +33,11 @@ const COLUMNS: Column[] = [
   { title: "Basic pay", kind: "money", value: (_, s) => s.normalPay },
   { title: "Worked poya days", kind: "count", value: (r) => r.record.poyaDays },
   { title: "Poya pay", kind: "money", value: (_, s) => s.poyaPay },
-  { title: "Extra poya days", kind: "count", value: (r) => r.record.extraPoyaDays },
-  { title: "Extra poya pay", kind: "money", value: (_, s) => s.extraPoyaPay },
+  { title: "Poya day allowance (days)", kind: "count", value: (r) => r.record.extraPoyaDays },
+  { title: "Poya day allowance", kind: "money", value: (_, s) => s.extraPoyaPay },
   { title: "Worked Sundays", kind: "count", value: (r) => r.record.sundayDays },
   { title: "Sunday pay", kind: "money", value: (_, s) => s.sundayPay },
-  { title: "Worked mercantile holidays", kind: "count", value: (r) => r.record.mercantileDays },
+  { title: "Mercantile holidays", kind: "count", value: (r) => r.record.mercantileDays },
   { title: "Mercantile holiday pay", kind: "money", value: (_, s) => s.mercantilePay },
   { title: "Company holidays", kind: "count", value: (r) => r.record.companyHolidayDays },
   { title: "Company holiday pay", kind: "money", value: (_, s) => s.companyHolidayPay },
@@ -55,11 +55,11 @@ const COLUMNS: Column[] = [
   { title: "Incentive", kind: "money", value: (r) => r.record.incentive },
   { title: "Allowance", kind: "money", value: (r) => r.record.allowance },
   { title: "Arrears", kind: "money", value: (r) => r.record.arrears },
-  { title: "Bypart", kind: "money", value: (r) => r.record.bypart },
+  { title: "Boi pass", kind: "money", value: (r) => r.record.bypart },
   { title: "Total earnings", kind: "money", value: (_, s) => s.totalBeforeDeductions },
   { title: "Welfare", kind: "money", value: (r) => r.record.welfareDeduction },
   { title: "Advance", kind: "money", value: (r) => r.record.advanceDeduction },
-  { title: "Shantha Stores", kind: "money", value: (r) => r.record.shanthaStoresDeduction, hideWhenEmpty: true },
+  { title: "Late deduction", kind: "money", value: (r) => r.record.lateDeduction ?? 0, hideWhenEmpty: true },
   { title: "Singer", kind: "money", value: (r) => r.record.singerDeduction, hideWhenEmpty: true },
   { title: "Other deduction", kind: "money", value: (r) => r.record.otherDeduction ?? 0 },
   { title: "Total deductions", kind: "money", value: (_, s) => s.totalDeductions },
@@ -68,21 +68,8 @@ const COLUMNS: Column[] = [
   { title: "Employer ETF", kind: "money", value: (_, s) => s.etfEmployer },
 ];
 
-/**
- * The salary as the payroll shows it: without deep cleaning. Deep cleaning pay
- * is added after EPF, so gross, EPF and employer EPF/ETF are unchanged; only
- * total earnings and net salary drop by the deep cleaning pay. (The app, pay
- * sheets and saved salaries still include it.)
- */
-const payrollCalc = (record: Salary): Calc => {
-  const s = calculateSalary(record.dailyRate, record.rules, record);
-  const round2 = (n: number) => Math.round(n * 100) / 100;
-  return {
-    ...s,
-    totalBeforeDeductions: round2(s.totalBeforeDeductions - s.deepCleaningPay),
-    netSalary: round2(s.netSalary - s.deepCleaningPay),
-  };
-};
+/** The salary as the payroll shows it: without deep cleaning (see withoutDeepCleaning). */
+const payrollCalc = (record: Salary): Calc => withoutDeepCleaning(calculateSalary(record.dailyRate, record.rules, record));
 
 /** Quotes a CSV field when it needs it. */
 const field = (v: string | number) => {
@@ -110,7 +97,7 @@ export const buildPayrollCsv = ({
   rows: PayrollRow[];
 }) => {
   const calcs = rows.map((row) => payrollCalc(row.record));
-  // e.g. no Shantha Stores or Singer deductions this month: drop those columns.
+  // e.g. no late or Singer deductions this month: drop those columns.
   const columns = COLUMNS.filter(
     (c) => !c.hideWhenEmpty || rows.some((row, i) => Number(c.value(row, calcs[i])) !== 0),
   );
